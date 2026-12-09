@@ -57,6 +57,7 @@ button{font:inherit;color:inherit}
 .top,.bottom,.panel{z-index:3}
 #arui{display:none;position:fixed;left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));z-index:4;padding:0 12px;flex-direction:column;align-items:center;gap:8px}
 body.ar #arui{display:flex}body.ar .bottom,body.ar .panel,body.ar .tools,body.ar .title p{display:none}body.ar .title h1{color:#fff;text-shadow:0 1px 4px #000}
+#arHand{background:rgba(20,18,16,.78);color:#fff;border:0;padding:6px 12px;border-radius:999px;font:600 13px system-ui,sans-serif;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}#arHand.ok{background:rgba(30,120,60,.85)}#arHand.bad{background:rgba(170,40,30,.9)}#arDbg{position:fixed;left:8px;top:calc(env(safe-area-inset-top) + 56px);z-index:4;background:rgba(0,0,0,.66);color:#9f9;font:12px/1.4 ui-monospace,monospace;padding:6px 8px;border-radius:8px;white-space:pre;pointer-events:auto}#arDbg[hidden]{display:none}.arrow1{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .armsg{background:rgba(20,18,16,.72);color:#fff;padding:9px 14px;border-radius:14px;font-size:14px;max-width:min(560px,100%);text-align:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}.armsg b{color:#ffe066}
 .arrow2{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
 .arsz{display:flex;align-items:center;gap:6px;color:#fff;background:rgba(20,18,16,.6);border-radius:999px;padding:0 12px;min-height:40px;font-size:13px}.arsz input{width:110px;accent-color:#8f8aff}.arsz[hidden]{display:none}
@@ -106,11 +107,11 @@ body.ar #arui{display:flex}body.ar .bottom,body.ar .panel,body.ar .tools,body.ar
     <button role="tab" data-v="desk" aria-selected="false">デスク</button>
   </div>
 </div>
-<canvas id="arhand" aria-hidden="true"></canvas>
+<canvas id="arhand" aria-hidden="true"></canvas><div id="arDbg" hidden></div>
 <div id="arScan" hidden><div class="scanbox"><div class="scanph" aria-hidden="true"><i></i></div><p id="arScanT">平らな場所をスキャン中…</p><div class="scanbar"><i id="arScanBar"></i></div><button class="chip" id="arSkip">スキップしてこのまま置く</button></div></div>
-<div id="arui"><div class="armsg" id="arMsg"></div><div class="arrow2"><label class="arsz" id="arSzBox">大きさ<input type="range" id="arSize" min="0" max="100" value="45"></label><button class="chip acc" id="arOk">OK ここに置く</button><button class="chip" id="arRe" hidden>置き直す</button><button class="chip" id="arExit">AR終了</button></div></div>
+<div id="arui"><div class="arrow1"><button id="arHand">✋ 手の認識: 準備中…</button><button class="chip acc" id="arSwitch" hidden>✋ 指で操作モードに切り替え</button></div><div class="armsg" id="arMsg"></div><div class="arrow2"><label class="arsz" id="arSzBox">大きさ<input type="range" id="arSize" min="0" max="100" value="45"></label><button class="chip acc" id="arOk">OK ここに置く</button><button class="chip" id="arRe" hidden>置き直す</button><button class="chip" id="arExit">AR終了</button></div></div>
 <div class="dlg" id="ardlg" hidden role="dialog" aria-modal="true" aria-labelledby="ardlgH"><div><h2 id="ardlgH">ARモード</h2><p id="ardlgT"></p><p id="ardlgL"><a href="https://raybbb101.github.io/Movable/web/#ar" target="_blank" rel="noopener">raybbb101.github.io/Movable/web/#ar</a></p><button class="chip" id="ardlgX">閉じる</button></div></div>
-<div class="dlg" id="arIntro" hidden><div><h2>ARモード</h2><p>カメラで机を映して、その上にPCを置けます。指でボタンやキーを押したり、手を握ってマウスを動かしたりできます。</p><button class="chip acc" id="arStart">ARをはじめる</button></div></div>
+<div class="dlg" id="arIntro" hidden><div><h2>ARモード</h2><p>カメラで机を映して、その上にPCを置けます。指でボタンやキーを押したり、手を握ってマウスを動かしたりできます。</p><div style="display:flex;flex-direction:column;gap:8px;margin-top:12px"><button class="chip acc" id="arStart">✋ 指で操作する（おすすめ）</button><button class="chip" id="arStartXR" hidden>📐 床にしっかり固定（画面タップで操作）</button><button class="chip" id="arIntroX">閉じる</button></div><p style="font-size:12px;opacity:.75;margin:10px 0 0">「指で操作」はカメラ映像から手を読み取ります。手のひら全体が映るように、スマホから30〜50cmくらい離してね。</p></div></div>
 <div id="load"><div>KAIRO PRO 233<br><small id="lt">3Dモデルを読み込み中 0%</small><div id="bar"><i></i></div></div></div>
 
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/"}}</script>
@@ -497,11 +498,11 @@ function arUIPhase(){const p=AR.phase;$('arOk').hidden=p!=='place';$('arRe').hid
   if(p==='place')arMsg('平らな場所を見つけたよ！輪の位置に置くよ。<b>ピンチ</b>（画面でも、カメラの前で両手の人差し指でも）で大きさを変えて<b>OK</b>');
   if(p==='locked')arMsg('指先をボタンやキーに重ねて<b>曲げて→伸ばす</b>と押せるよ。マウスは<b>握る形</b>で動かして、人差し指で左クリック・中指で右クリック'+(AR.mode==='xr'&&!AR.xr.camOK?'<br>（この端末では指の検出が使えないので、画面をタップして操作してね）':''))}
 
-async function enterAR(){audio();
+async function enterAR(pref){audio();pref=pref||'hand';
   if(!window.isSecureContext){arDialog();return}
   let perm=null;try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function')perm=DeviceOrientationEvent.requestPermission()}catch(e){}
   let xrOK=false;try{xrOK=!!(navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'))}catch(e){}
-  if(xrOK){try{await startXR();return}catch(e){console.warn('WebXR failed, using lite AR',e)}}
+  if(xrOK&&pref==='xr'){try{await startXR();return}catch(e){console.warn('WebXR failed, using lite AR',e)}}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){arDialog();return}
   let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false})}catch(e){arDialog(e);return}
   try{if(perm)await perm}catch(e){}
@@ -511,17 +512,27 @@ async function enterAR(){audio();
 function beginAR(){AR.on=true;AR.phase='scan';AR.scanT=0;AR.found=0;document.body.classList.add('ar');controls.enabled=false;controls.autoRotate=false;
   scene.background=null;scene.fog=null;renderer.setClearColor(0x000000,0);floor.material.opacity=.38;arVisuals();AR.grid.material.opacity=0;
   $('arSize').value=Math.round(Math.log(AR.scale/.1)/Math.log(15)*100);resize();arUIPhase()}
-function loadHandsOnce(){if(AR.lm||AR.lmLoading)return;AR.lmLoading=true;loadHands().then(()=>{AR.lmLoading=false}).catch(e=>{AR.lmLoading=false;console.error(e)})}
-async function loadHands(){const v=await import('./lib/mediapipe/vision_bundle.mjs');const fs=await v.FilesetResolver.forVisionTasks(new URL('./lib/mediapipe/wasm',location.href).href);
+function loadHandsOnce(){if(AR.lm||AR.lmLoading)return;AR.lmLoading=true;AR.lmErr='';handStatus();loadHands().then(()=>{AR.lmLoading=false;handStatus()}).catch(e=>{AR.lmLoading=false;AR.lmErr=String(e&&e.message||e).slice(0,80);console.error(e);handStatus()})}
+function handStatus(){const b=$('arHand');if(!b)return;let t,c='';const X=AR.xr;
+  if(AR.lmErr){t='⚠ 手の認識を読み込めませんでした（タップで再読み込み）';c='bad'}
+  else if(AR.lmLoading||!AR.lm)t='✋ 手の認識を読み込み中…';
+  else if(AR.mode==='xr'&&!X.camOK){t=performance.now()-X.t0>2500?'⚠ この端末の床固定モードでは指が使えません':'✋ カメラ映像を確認中…';c=performance.now()-X.t0>2500?'bad':''}
+  else if(AR.detErr){t='⚠ 認識エラー（タップで詳細）';c='bad'}
+  else if(AR.nh>0){t='✋ 手を'+AR.nh+'つ認識中';c='ok'}else t='✋ 準備OK・手をカメラに映してね';
+  if(b.textContent!==t)b.textContent=t;b.className=c;$('arSwitch').hidden=!(AR.mode==='xr'&&c==='bad'&&!X.camOK)}
+
+async function loadHands(){const v=await import('./lib/mediapipe/vision_bundle.js');const fs=await v.FilesetResolver.forVisionTasks(new URL('./lib/mediapipe/wasm',location.href).href);
   const opt=d=>({baseOptions:{modelAssetPath:new URL('./lib/mediapipe/hand_landmarker.task',location.href).href,delegate:d},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.55,minHandPresenceConfidence:.5,minTrackingConfidence:.5});
-  try{AR.lm=await v.HandLandmarker.createFromOptions(fs,opt('GPU'))}catch(e){AR.lm=await v.HandLandmarker.createFromOptions(fs,opt('CPU'))}}
+  AR.vis={v,fs,opt};const want=localStorage.getItem('kairo-hand-dlg')||'GPU';try{AR.lm=await v.HandLandmarker.createFromOptions(fs,opt(want));AR.dlg=want}catch(e){AR.lm=await v.HandLandmarker.createFromOptions(fs,opt('CPU'));AR.dlg='CPU'}}
+async function switchDelegate(){if(!AR.vis||AR.lmLoading)return;const d=AR.dlg==='GPU'?'CPU':'GPU';localStorage.setItem('kairo-hand-dlg',d);AR.lmLoading=true;handStatus();const old=AR.lm;AR.lm=null;try{old&&old.close()}catch(e){}
+  try{AR.lm=await AR.vis.v.HandLandmarker.createFromOptions(AR.vis.fs,AR.vis.opt(d));AR.dlg=d}catch(e){AR.lm=await AR.vis.v.HandLandmarker.createFromOptions(AR.vis.fs,AR.vis.opt('CPU'));AR.dlg='CPU'}AR.lmLoading=false;AR.detErr='';handStatus()}
 
 /* ----- WebXR engine ----- */
 async function startXR(){const X=AR.xr;
   const session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay','camera-access','light-estimation'],domOverlay:{root:document.body}});
   X.session=session;AR.mode='xr';renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local');await renderer.xr.setSession(session);
   X.ref=renderer.xr.getReferenceSpace();X.viewer=await session.requestReferenceSpace('viewer');X.hts=await session.requestHitTestSource({space:X.viewer});
-  X.camOK=false;X.binding=null;X.fb=null;
+  X.camOK=false;X.binding=null;X.fb=null;X.t0=performance.now();
   session.addEventListener('end',()=>{if(AR.on&&AR.mode==='xr')cleanupAR()});
   session.addEventListener('select',xrSelect);session.addEventListener('selectstart',xrSelectStart);session.addEventListener('selectend',()=>{if(X.drag){X.drag=null}});
   beginAR();loadHandsOnce()}
@@ -561,8 +572,15 @@ function cleanupAR(){const wasXR=AR.mode==='xr';AR.on=false;AR.mode='';document.
   if(wasXR){const X=AR.xr;X.session=null;X.hts=null;X.binding=null;X.fb=null;renderer.xr.enabled=false}
   world.visible=true;world.position.set(0,0,0);world.scale.setScalar(1);world.rotation.set(0,0,0);if(AR.reticle)AR.reticle.visible=false;if(AR.grid)AR.grid.material.opacity=0;for(const k in AR.hl)AR.hl[k].visible=false;
   hg.clearRect(0,0,hc.width,hc.height);floor.material.opacity=.26;sun.position.set(1.4,2.4,1.9);sun.target.position.set(0,0,0);sun.target.updateMatrixWorld();Object.assign(sun.shadow.camera,{left:-.9,right:.9,top:.9,bottom:-.9});sun.shadow.camera.updateProjectionMatrix();
-  controls.enabled=true;themeBg();resize();setView(view,true)}
-$('arBtn').onclick=enterAR;$('arExit').onclick=exitAR;$('arStart').onclick=()=>{$('arIntro').hidden=true;enterAR()};
+  controls.enabled=true;themeBg();resize();setView(view,true);$('arDbg').hidden=true;
+  if(AR.switchTo){const p=AR.switchTo;AR.switchTo=null;setTimeout(()=>enterAR(p),60)}}
+async function showIntro(){let ok=false;try{ok=!!(navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'))}catch(e){}$('arStartXR').hidden=!ok;$('arIntro').hidden=false}
+$('arBtn').onclick=showIntro;$('arExit').onclick=exitAR;$('arStart').onclick=()=>{$('arIntro').hidden=true;enterAR('hand')};$('arStartXR').onclick=()=>{$('arIntro').hidden=true;enterAR('xr')};$('arIntroX').onclick=()=>{$('arIntro').hidden=true};
+$('arSwitch').onclick=()=>{AR.switchTo='hand';exitAR()};
+$('arHand').onclick=()=>{if(AR.lmErr){loadHandsOnce();return}AR.dbg=!AR.dbg;$('arDbg').hidden=!AR.dbg;if(!AR.dbg)return;dbgText()};
+$('arDbg').onclick=()=>switchDelegate();
+function dbgText(){if(!AR.dbg)return;const X=AR.xr;$('arDbg').textContent='KAIRO AR v4  (タップでGPU/CPU切替)\nモード: '+(AR.mode==='xr'?'床固定(WebXR) camera:'+(X.camOK?'OK':'なし'):'指で操作(カメラ)')+'\n認識: '+(AR.lmErr?'ERR '+AR.lmErr:AR.lm?'OK '+(AR.dlg||''):'読み込み中')+'  '+Math.round(AR.fps||0)+'fps\n映像: '+(AR.vsz||'-')+'\n手: '+(AR.nh||0)+(AR.detErr?'\nerr: '+AR.detErr:'')+(AR.dbgH||'')}
+setInterval(()=>{if(AR.on){handStatus();dbgText()}},400);
 $('arOk').onclick=()=>{AR.phase='locked';sClick();arUIPhase();if(AR.grid)AR.grid.material.opacity=0};
 $('arRe').onclick=()=>{AR.phase='scan';AR.found=0;AR.scanT=0;arUIPhase()};
 $('arSkip').onclick=()=>{AR.phase='place';arUIPhase()};
@@ -581,16 +599,22 @@ function arTarget(x,y){setRayScreen(x,y);const t=xrHitTarget();return t&&!t.mous
 function holdDown(o,on){if(!o||!o.userData.press)return;o.position.copy(o.userData.rest);if(on)o.position.add(o.userData.press)}
 function fire(t){if(/^Mouse_Btn/.test(t.o.name)){mouseClick(t.o.name.endsWith('R'))}else{act(t.o,t.hit)}}
 function highlight(k,o,col){let h=AR.hl[k];if(!o){if(h)h.visible=false;return}if(!h){h=AR.hl[k]=new THREE.BoxHelper(o,col);h.material.depthTest=false;h.renderOrder=10;scene.add(h)}h.setFromObject(o);h.material.color.set(col);h.visible=true}
-function handFrame(now,src,vw,vh){let res;try{res=AR.lm.detectForVideo(src,now)}catch(e){return}
+function handFrame(now,src,vw,vh){let res;if(now<=(AR.lastTS||0))now=AR.lastTS+1;AR.lastTS=now;try{res=AR.lm.detectForVideo(src,now);AR.detErr=''}catch(e){AR.detErr=String(e&&e.message||e).slice(0,80);return}
+  AR.fc=(AR.fc||0)+1;if(now-(AR.ft||0)>1000){AR.fps=AR.fc*1000/(now-(AR.ft||now));AR.fc=0;AR.ft=now}AR.vsz=vw+'x'+vh;AR.nh=(res.landmarks||[]).length;let dbgH='';
   const W=innerWidth,H=innerHeight;const s=AR.mode==='xr'?0:Math.max(W/vw,H/vh);
   const toS=l=>AR.mode==='xr'?{x:l.x*W,y:l.y*H}:{x:l.x*vw*s-(vw*s-W)/2,y:l.y*vh*s-(vh*s-H)/2};
   const dpr=Math.min(devicePixelRatio,2);hg.setTransform(dpr,0,0,dpr,0,0);hg.clearRect(0,0,W,H);
   const seen={};const tips=[];
-  (res.landmarks||[]).forEach((L,i)=>{const lab=(res.handedness&&res.handedness[i]&&res.handedness[i][0]&&res.handedness[i][0].categoryName)||('h'+i);seen[lab]=1;const S0=AR.hs[lab]||(AR.hs[lab]={pressed:null,hover:null,hoverT:0,eng:null,bi:0,bm:0,pl:false,pr:false,lost:0});
+  (res.landmarks||[]).forEach((L,i)=>{const lab=(res.handedness&&res.handedness[i]&&res.handedness[i][0]&&res.handedness[i][0].categoryName)||('h'+i);seen[lab]=1;const S0=AR.hs[lab]||(AR.hs[lab]={pressed:null,hover:null,hoverT:0,eng:null,bi:0,bm:0,pl:false,pr:false,lost:0,ext:null,rmax:0,sc:null,peak:0});
     const P=L.map(toS);const ci=fcurl(L,5,6,7,8,vw,vh),cm=fcurl(L,9,10,11,12,vw,vh),cr=fcurl(L,13,14,15,16,vw,vh),cp=fcurl(L,17,18,19,20,vw,vh);
     hg.strokeStyle='rgba(255,255,255,.55)';hg.lineWidth=2;[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[0,17]].forEach(ch=>{hg.beginPath();ch.forEach((j,k)=>k?hg.lineTo(P[j].x,P[j].y):hg.moveTo(P[j].x,P[j].y));hg.stroke()});
     if(AR.phase!=='locked'){if(AR.phase==='place'&&ci<45)tips.push(P[8]);dot(P[8],'#fff',10);return}
-    const grip=cr>75&&cp>70&&cm>55;
+    // press signal: finger curl angle + how much the index looks shorter than usual (pokes toward the table)
+    const d2=(i,j)=>Math.hypot((L[j].x-L[i].x)*vw,(L[j].y-L[i].y)*vh);const r=(d2(5,6)+d2(6,7)+d2(7,8))/Math.max(1,d2(0,5));
+    S0.rmax=Math.max(r,S0.rmax*.995);const raw=ci+Math.max(0,(S0.rmax-r)/Math.max(.01,S0.rmax))*140;S0.sc=S0.sc==null?raw:S0.sc+(raw-S0.sc)*.55;const sc=S0.sc;
+    if(S0.ext==null)S0.ext=sc;else if(sc<S0.ext)S0.ext=sc;else if(!S0.pressed)S0.ext+=(sc-S0.ext)*.015;
+    if(AR.dbg)dbgH+='\n'+lab+': 曲げ '+Math.round(ci)+'° 押し '+Math.round(sc)+' 基準 '+Math.round(S0.ext)+' 中'+Math.round(cm)+' 薬'+Math.round(cr)+' 小'+Math.round(cp);
+    const grip=cr>75&&cp>70&&cm>55&&ci>35;
     if(grip){S0.lost=0;if(S0.pressed){holdDown(S0.pressed.o,false);S0.pressed=null}highlight(lab,null);
       const pm={x:(P[0].x+P[5].x+P[9].x+P[13].x+P[17].x)/5,y:(P[0].y+P[5].y+P[9].y+P[13].y+P[17].y)/5};
       setRayScreen(pm.x,pm.y);const l=groups.Mouse&&groups.Mouse.visible?planeLocal():null;
@@ -603,12 +627,12 @@ function handFrame(now,src,vw,vh){let res;try{res=AR.lm.detectForVideo(src,now)}
       return}
     if(S0.eng){if(++S0.lost>8){S0.eng=null;if(S0.pl){S0.pl=false;holdDown(objs.Mouse_BtnL,false)}if(S0.pr){S0.pr=false;holdDown(objs.Mouse_BtnR,false)}}}
     const tip=P[8];
-    if(!S0.pressed){if(ci<38){const t=arTarget(tip.x,tip.y);if(t){if(!S0.hover||S0.hover.o!==t.o)S0.hoverT=now;S0.hover=t}else S0.hover=null}
-      if(S0.hover&&ci>62&&now-S0.hoverT>120){S0.pressed=S0.hover;holdDown(S0.pressed.o,true);tone(320,.03,'sine',.05)}}
-    else if(ci<40){const t=S0.pressed;S0.pressed=null;holdDown(t.o,false);fire(t)}
+    if(!S0.pressed){if(sc<S0.ext+18){const t=arTarget(tip.x,tip.y);if(t){if(!S0.hover||S0.hover.o!==t.o)S0.hoverT=now;S0.hover=t;S0.seen=now}else if(now-(S0.seen||0)>350)S0.hover=null}
+      if(S0.hover&&sc>Math.max(S0.ext+30,45)&&now-S0.hoverT>90){S0.pressed=S0.hover;S0.peak=sc;holdDown(S0.pressed.o,true);tone(320,.03,'sine',.05)}}
+    else{S0.peak=Math.max(S0.peak,sc);if(sc<S0.peak-Math.max(16,(S0.peak-S0.ext)*.45)||sc<S0.ext+12){const t=S0.pressed;S0.pressed=null;holdDown(t.o,false);fire(t)}}
     const tgt=S0.pressed||S0.hover;highlight(lab,tgt&&tgt.o,S0.pressed?'#ff7a2f':'#ffe066');dot(tip,S0.pressed?'#ff7a2f':tgt?'#ffe066':'#ffffff',S0.pressed?9:12)});
   for(const k in AR.hs)if(!seen[k]){const S0=AR.hs[k];if(S0.pressed){holdDown(S0.pressed.o,false);S0.pressed=null}if(S0.pl)holdDown(objs.Mouse_BtnL,false);if(S0.pr)holdDown(objs.Mouse_BtnR,false);delete AR.hs[k];highlight(k,null)}
-  if(AR.phase==='place'){if(tips.length===2){const d=Math.hypot(tips[0].x-tips[1].x,tips[0].y-tips[1].y);if(!AR.hpinch)AR.hpinch={d,s:AR.scale};else setScale(AR.hpinch.s*d/AR.hpinch.d);hg.strokeStyle='#ffe066';hg.lineWidth=3;hg.beginPath();hg.moveTo(tips[0].x,tips[0].y);hg.lineTo(tips[1].x,tips[1].y);hg.stroke()}else AR.hpinch=null}}
+  if(AR.phase==='place'){if(tips.length===2){const d=Math.hypot(tips[0].x-tips[1].x,tips[0].y-tips[1].y);if(!AR.hpinch)AR.hpinch={d,s:AR.scale};else setScale(AR.hpinch.s*d/AR.hpinch.d);hg.strokeStyle='#ffe066';hg.lineWidth=3;hg.beginPath();hg.moveTo(tips[0].x,tips[0].y);hg.lineTo(tips[1].x,tips[1].y);hg.stroke()}else AR.hpinch=null}AR.dbgH=dbgH}
 function dot(p,c,r){hg.beginPath();hg.arc(p.x,p.y,r,0,7);hg.lineWidth=3;hg.strokeStyle=c;hg.stroke();hg.beginPath();hg.arc(p.x,p.y,3,0,7);hg.fillStyle=c;hg.fill()}
 
 /* ----- per-frame ----- */
@@ -625,7 +649,7 @@ function arUpdate(now,dt,frame){
   if(AR.grid&&AR.phase!=='place')AR.grid.material.opacity=Math.max(0,AR.grid.material.opacity-.05);
   const s=Math.max(1,world.scale.x);Object.assign(sun.shadow.camera,{left:-.9*s,right:.9*s,top:.9*s,bottom:-.9*s});sun.position.copy(world.position).add(new THREE.Vector3(1.4,2.4,1.9));sun.target.position.copy(world.position);sun.target.updateMatrixWorld();sun.shadow.camera.updateProjectionMatrix()}
 
-if(location.hash==='#ar')$('arIntro').hidden=false;
+if(location.hash==='#ar')showIntro();
 /* ---------- install (PWA) ---------- */
 let instEvt=null;const canSW=/github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
 if(canSW&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sw',e));
