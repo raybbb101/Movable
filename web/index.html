@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KAIRO PRO 233 レトロPC</title>
+<meta name="claude:search" content="Interactive 3D model of a late-1990s beige desktop computer: a tower case with floppy and CD-ROM drives, a curved-glass CRT monitor and a 101-key keyboard and a ball mouse on a pad, viewable one by one or as a full set with 360 degree orbit and pinch zoom. Pressing the tower's power button warms up the CRT with scanlines and flicker, boots a BIOS screen, and pressing any key logs in to an original retro desktop where dragging the 3D mouse moves the cursor to open windows, paint and play a small game, and typing appears in a notepad. Similar to a retro computer simulator or a vintage PC museum viewer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet product-photo studio for an old friend, playful once powered on
+   IDEA: a museum turntable — the object on a warm seamless backdrop, labels like exhibit cards
+   PICTURE: the live 3D computer fills the whole screen; controls float at the edges
+   COLOUR and TYPE: warm putty backdrop, ink brown, one accent from the purple power button; DotGothic16 for labels
+   LAYOUT: full-bleed canvas, title top-left, hint pill above a segmented view switcher at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#e6dfd0,#1c1a17);--ink:light-dark(#2d2924,#efe8da);--soft:light-dark(#6d665a,#b3aa98);--card:light-dark(rgba(251,248,241,.86),rgba(40,37,33,.86));--line:light-dark(rgba(60,52,40,.14),rgba(255,245,225,.14));--acc:#6f6ba6;--accInk:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.top{position:fixed;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+.title{pointer-events:none}
+.title h1{margin:0;font:400 clamp(20px,3.2vw,30px)/1.05 "DotGothic16",system-ui,sans-serif;letter-spacing:.02em}
+.title p{margin:4px 0 0;color:var(--soft);font-size:13px}
+.tools{display:flex;gap:8px;pointer-events:auto}
+button{font:inherit;color:inherit}
+.chip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);cursor:pointer;font-size:14px;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--acc);color:var(--accInk);border-color:transparent}
+.chip:focus-visible,.seg button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.bottom{position:fixed;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none;padding:0 12px}
+.hint{pointer-events:none;background:var(--card);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:8px 16px;border-radius:999px;font-size:14px;text-align:center;max-width:min(560px,100%);transition:opacity .3s}
+.hint b{color:var(--acc);font-weight:600}
+.seg{pointer-events:auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:4px;border-radius:16px;background:var(--card);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);width:min(660px,100%)}
+.seg button{white-space:nowrap;padding:0 2px;min-height:44px;border:0;border-radius:12px;background:transparent;cursor:pointer;font-family:"DotGothic16",system-ui,sans-serif;font-size:15px}
+.seg button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.panel{position:fixed;right:max(16px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 52px);width:min(280px,calc(100vw - 32px));background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px 8px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:none}
+.panel.open{display:block}
+.panel h2{margin:0 0 6px;font:400 16px "DotGothic16",system-ui,sans-serif}
+.panel label{display:block;font-size:13px;color:var(--soft);margin:10px 0 0}
+.panel label span{float:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.panel input[type=range]{width:100%;height:32px;accent-color:var(--acc)}
+.panel .row{display:flex;gap:8px;margin:8px 0 6px;flex-wrap:wrap}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);transition:opacity .5s;z-index:5}
+#load div{text-align:center;font-family:"DotGothic16",system-ui,sans-serif}
+#bar{width:220px;height:10px;border:2px solid var(--ink);margin:12px auto 0;padding:1px}
+#bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,var(--acc) 0 10px,transparent 10px 12px)}
+@media(max-width:600px){.title p{display:none}.chip{padding:0 12px}.seg button{font-size:12px;letter-spacing:-.04em}.hint{font-size:13px}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="3Dのレトロパソコン。マウスのモデルはドラッグで動かせる。ドラッグで回転、ピンチやホイールで拡大縮小"></canvas>
+<div class="top">
+  <div class="title"><h1>KAIRO PRO 233</h1><p>1997年ごろのベージュPC・3Dモデル</p></div>
+  <div class="tools">
+    <button class="chip" id="snd" aria-pressed="true">音あり</button>
+    <button class="chip" id="mv" aria-pressed="false" aria-controls="panel">動かす</button>
+  </div>
+</div>
+<div class="panel" id="panel" role="region" aria-label="可動部">
+  <h2>可動部</h2>
+  <label>モニターの首振り <span id="swv">0°</span><input type="range" id="swivel" min="-45" max="45" value="0"></label>
+  <label>モニターのチルト <span id="tlv">0°</span><input type="range" id="tilt" min="-5" max="15" value="0"></label>
+  <label>CDトレイ <span id="cdv">閉</span><input type="range" id="cd" min="0" max="100" value="0"></label>
+  <label>キーボードの脚 <span id="ftv">収納</span><input type="range" id="feet" min="0" max="100" value="0"></label>
+  <div class="row"><button class="chip" id="rot" aria-pressed="false">自動回転</button><button class="chip" id="home">視点リセット</button></div>
+</div>
+<div class="bottom">
+  <div class="hint" id="hint">読み込み中…</div>
+  <div class="seg" role="tablist" aria-label="表示">
+    <button role="tab" data-v="set" aria-selected="true">セット</button>
+    <button role="tab" data-v="tower" aria-selected="false">本体</button>
+    <button role="tab" data-v="monitor" aria-selected="false">モニター</button>
+    <button role="tab" data-v="keyboard" aria-selected="false">キーボード</button>
+    <button role="tab" data-v="mouse" aria-selected="false">マウス</button>
+    <button role="tab" data-v="desk" aria-selected="false">デスク</button>
+  </div>
+</div>
+<div id="load"><div>KAIRO PRO 233<br><small id="lt">3Dモデルを読み込み中 0%</small><div id="bar"><i></i></div></div></div>
+
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+{
+const $=id=>document.getElementById(id);
+const canvas=$('c');
+let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})}catch(e){$('lt').textContent='このブラウザでは3D表示が使えません';throw e}
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=0.92;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+const pm=new THREE.PMREMGenerator(renderer);
+scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;scene.environmentIntensity=0.55;
+const camera=new THREE.PerspectiveCamera(32,1,0.02,30);
+camera.position.set(0.9,0.7,1.6);
+const controls=new OrbitControls(camera,canvas);
+controls.enableDamping=true;controls.dampingFactor=0.08;controls.minDistance=0.18;controls.maxDistance=4.5;
+controls.maxPolarAngle=Math.PI*0.9;controls.zoomToCursor=false;controls.autoRotateSpeed=1.2;
+
+const probe=document.createElement('i');probe.style.cssText='position:absolute;width:0;height:0;background:var(--bg)';document.body.appendChild(probe);
+function themeBg(){const m=getComputedStyle(probe).backgroundColor.match(/\d+(\.\d+)?/g);const c=m?new THREE.Color(m[0]/255,m[1]/255,m[2]/255).convertSRGBToLinear():new THREE.Color('#e6dfd0');scene.background=c;scene.fog=new THREE.Fog(scene.background,5,14)}
+themeBg();new MutationObserver(themeBg).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',themeBg);
+
+const hemi=new THREE.HemisphereLight(0xffffff,0x8d887e,0.5);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfffaf2,2.1);sun.position.set(1.4,2.4,1.9);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-.9,right:.9,top:.9,bottom:-.9,near:.5,far:6});
+sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.012;sun.shadow.radius=4;scene.add(sun);
+const rim=new THREE.DirectionalLight(0xe8efff,0.7);rim.position.set(-1.8,1.2,-1.6);scene.add(rim);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.ShadowMaterial({opacity:.26}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const glow=new THREE.PointLight(0x9fdad6,0,0.7,2);scene.add(glow);
+
+/* ---------- screen canvas ---------- */
+const SW=800,SH=600;const sc=document.createElement('canvas');sc.width=SW;sc.height=SH;const g=sc.getContext('2d');
+const stex=new THREE.CanvasTexture(sc);stex.flipY=false;stex.colorSpace=THREE.SRGBColorSpace;stex.anisotropy=8;
+const fx=document.createElement('canvas');fx.width=SW;fx.height=SH;{const f=fx.getContext('2d');f.fillStyle='rgba(0,0,0,.22)';for(let y=0;y<SH;y+=3)f.fillRect(0,y,SW,1);const r=f.createRadialGradient(SW/2,SH/2,SH*.32,SW/2,SH/2,SH*.78);r.addColorStop(0,'rgba(0,0,0,0)');r.addColorStop(1,'rgba(0,0,0,.55)');f.fillStyle=r;f.fillRect(0,0,SW,SH)}
+const snap=document.createElement('canvas');snap.width=SW;snap.height=SH;
+
+/* ---------- state ---------- */
+const S={cx:400,cy:300,on:false,t0:0,phase:'off',authT:0,welT:0,offT:-9,notes:'',bright:1,caps:false,num:true,ledTimer:0};
+const objs={};const press=[];const tweens=[];
+const groups={};const POS={Tower:[-0.34,0.03,0],Monitor:[0.07,0.03,0],Keyboard:[0.07,-0.39,0],Mouse:[0.45,-0.36,0]};
+const toThree=p=>new THREE.Vector3(p[0],p[2],-p[1]);
+let screenMat,leds={},powerRing;
+
+/* ---------- audio ---------- */
+let AC=null,master=null,fanG=null,soundOn=true;
+function audio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=soundOn?.55:0;master.connect(AC.destination)}catch(e){AC=null}}if(AC&&AC.state==='suspended')AC.resume().catch(()=>{});return AC}
+function tone(f,d,type='square',v=.12,t=0,f2){const a=audio();if(!a)return;const o=a.createOscillator(),gn=a.createGain(),s=a.currentTime+t;o.type=type;o.frequency.setValueAtTime(f,s);if(f2)o.frequency.exponentialRampToValueAtTime(f2,s+d);gn.gain.setValueAtTime(0,s);gn.gain.linearRampToValueAtTime(v,s+.005);gn.gain.exponentialRampToValueAtTime(.0001,s+d);o.connect(gn).connect(master);o.start(s);o.stop(s+d+.02)}
+let nbuf=null;function noise(d,v=.2,type='highpass',freq=2000,t=0,q=.7){const a=audio();if(!a)return;if(!nbuf){nbuf=a.createBuffer(1,a.sampleRate*2,a.sampleRate);const c=nbuf.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1}const s=a.createBufferSource();s.buffer=nbuf;const fl=a.createBiquadFilter();fl.type=type;fl.frequency.value=freq;fl.Q.value=q;const gn=a.createGain(),st=a.currentTime+t;gn.gain.setValueAtTime(v,st);gn.gain.exponentialRampToValueAtTime(.0001,st+d);s.connect(fl).connect(gn).connect(master);s.start(st,Math.random());s.stop(st+d+.02)}
+function fan(on){const a=audio();if(!a)return;if(!fanG){const s=a.createBufferSource();noise(.001,.0001);s.buffer=nbuf;s.loop=true;const fl=a.createBiquadFilter();fl.type='lowpass';fl.frequency.value=380;fanG=a.createGain();fanG.gain.value=0;s.connect(fl).connect(fanG).connect(master);s.start()}fanG.gain.setTargetAtTime(on?.09:0,a.currentTime,on?.4:.25)}
+const sClick=()=>{noise(.035,.28,'highpass',2600);tone(140,.05,'sine',.12)};
+const sButton=()=>{noise(.05,.3,'bandpass',1400,0,2);tone(90,.06,'sine',.2)};
+function sPowerOn(){tone(55,.5,'sine',.45);noise(.25,.15,'lowpass',300);tone(60,.7,'sawtooth',.05,.15,40);tone(9800,1.6,'sine',.012,.3);fan(true)}
+function sPowerOff(){tone(900,.25,'sine',.05,0,80);fan(false)}
+function sHdd(){for(let i=0;i<5;i++)noise(.02,.18,'bandpass',3200+Math.random()*1500,i*.07+Math.random()*.03,3)}
+function sFloppy(){tone(210,.35,'sawtooth',.05,0,240);tone(160,.3,'square',.025,.38,180);noise(.05,.2,'bandpass',900,.75,2)}
+function sChime(){[523.25,659.25,783.99,1046.5,987.77,1318.5].forEach((f,i)=>tone(f,.9-i*.08,'triangle',.11,i*.12))}
+
+/* ---------- loading ---------- */
+const loader=new GLTFLoader();const files=['tower','monitor','keyboard','cables','mouse'];const prog={};
+function setProg(){const v=files.reduce((s,f)=>s+(prog[f]||0),0)/files.length;$('bar').firstElementChild.style.width=(v*100).toFixed(0)+'%';$('lt').textContent='3Dモデルを読み込み中 '+(v*100|0)+'%'}
+const SIZES={tower:1344048,monitor:1525200,keyboard:1026760,cables:202072,mouse:407020};
+async function load(f){const r=await fetch(f+'.glb.txt');if(!r.ok)throw new Error(f);const rd=r.body.getReader();const parts=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;prog[f]=Math.min(.99,n/(+r.headers.get('content-length')||SIZES[f]));setProg()}
+  const b64=new TextDecoder().decode(await new Blob(parts).arrayBuffer());const bin=atob(b64.trim());const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  return new Promise((res,rej)=>loader.parse(u.buffer,'',gl=>{prog[f]=1;setProg();res(gl.scene)},rej))}
+Promise.all(files.map(load)).then(init).catch(e=>{$('lt').textContent='読み込みに失敗しました';console.error(e)});
+
+const PRESS={PowerButton:[0,0,-.0032],ResetButton:[0,0,-.0022],CD_Eject:[0,0,-.0022],FDD_Eject:[0,0,-.0022],Mon_Power:[0,0,-.0028]};
+function init([tower,monitor,keyboard,cables,mouse]){
+  const map={Tower:tower,Monitor:monitor,Keyboard:keyboard,Mouse:mouse};
+  for(const k in map){const g0=map[k];g0.position.copy(toThree(POS[k]));scene.add(g0);groups[k]=g0}
+  groups.Cables=cables;scene.add(cables);
+  scene.traverse(o=>{if(o.name)objs[o.name]=objs[o.name]||o;if(o.isMesh){o.castShadow=true;o.receiveShadow=true;const m=o.material;if(m&&m.isMeshStandardMaterial){m.envMapIntensity=1;if(/Beige|Keycaps|Cable/.test(m.name)){m.roughness=Math.max(m.roughness,.5)}}}});
+  floor.receiveShadow=true;
+  for(const n of Object.keys(objs)){const o=objs[n];if(PRESS[n])o.userData.press=new THREE.Vector3(...PRESS[n]);else if(/^Key_/.test(n))o.userData.press=new THREE.Vector3(0,-.0036,0);else if(/^Mon_Btn_\d$/.test(n))o.userData.press=new THREE.Vector3(0,0,-.0022);if(/^Mouse_Btn[LR]$/.test(n))o.userData.press=new THREE.Vector3(0,-.0012,0);if(o.userData.press)o.userData.rest=o.position.clone()}
+  if(objs.Cable_Mouse){cableMat=objs.Cable_Mouse.material;objs.Cable_Mouse.visible=false;objs.Cable_Mouse.name='Cable_Mouse_static'}rebuildCable();
+  // LEDs get their own materials
+  for(const n of ['LED_Power','LED_HDD','LED_CD','LED_FDD','LED_Monitor','LED_Num','LED_Caps','LED_Scroll']){const o=objs[n];if(!o)continue;const amber=/HDD|CD/.test(n);o.material=new THREE.MeshPhysicalMaterial({color:amber?0x3a2a12:0x183018,roughness:.15,clearcoat:1,emissive:amber?0xffa21a:0x3dff52,emissiveIntensity:0});leds[n]=o}
+  // CRT screen
+  const scr=objs.Screen;screenMat=new THREE.MeshPhysicalMaterial({color:0x111614,roughness:.55,metalness:0,clearcoat:1,clearcoatRoughness:.04,emissive:0xffffff,emissiveMap:stex,emissiveIntensity:0,envMapIntensity:1.2});scr.material=screenMat;scr.castShadow=false;
+  // pulsing hint ring around the power button
+  const pb=objs.PowerButton;powerRing=new THREE.Mesh(new THREE.TorusGeometry(.0175,.0011,10,64),new THREE.MeshBasicMaterial({color:0x8f8aff,transparent:true,opacity:.8,toneMapped:false}));pb.parent.add(powerRing);powerRing.position.copy(pb.position).add(new THREE.Vector3(0,0,.004));
+  drawScreen(0);
+  $('load').style.opacity=0;setTimeout(()=>$('load').remove(),600);
+  setView(location.hash.slice(1)||'set',true);
+  updateHint();
+}
+
+/* ---------- views ---------- */
+const VIEWS={set:{show:['Tower','Monitor','Keyboard','Mouse','Cables'],az:.42,el:.32,k:1.18},tower:{show:['Tower'],az:.55,el:.18,k:1.25},monitor:{show:['Monitor'],az:.5,el:.14,k:1.2},keyboard:{show:['Keyboard'],az:.15,el:.75,k:1.05},mouse:{show:['Mouse'],az:.35,el:.72,k:1.45},desk:{show:['Tower','Monitor','Keyboard','Mouse','Cables'],frame:['Monitor','Keyboard','Mouse'],az:.08,el:.5,k:1.3,kp:.82}};
+let view='set',camAnim=null;
+function setView(v,instant){if(!VIEWS[v])v='set';view=v;const V=VIEWS[v];
+  for(const k in groups)groups[k].visible=V.show.includes(k);
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
+  if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);
+  frame(instant);updateHint()}
+function frame(instant){const V=VIEWS[view];const box=new THREE.Box3();(V.frame||V.show).forEach(k=>groups[k]&&box.expandByObject(groups[k]));
+  const c=box.getCenter(new THREE.Vector3()),sz=box.getSize(new THREE.Vector3());const r=sz.length()/2;
+  const fov=THREE.MathUtils.degToRad(camera.fov);const aspect=camera.aspect;const fit=r/Math.sin(Math.min(fov,2*Math.atan(Math.tan(fov/2)*aspect))/2)*(camera.aspect<1?.68:.78)*(camera.aspect<1&&V.kp?V.kp:V.k);c.y-=sz.y*.12;
+  const dir=new THREE.Vector3(Math.sin(V.az)*Math.cos(V.el),Math.sin(V.el),Math.cos(V.az)*Math.cos(V.el));
+  const to=c.clone().add(dir.multiplyScalar(fit));
+  if(instant){camera.position.copy(to);controls.target.copy(c);controls.update();return}
+  camAnim={t:0,fp:camera.position.clone(),tp:to,ft:controls.target.clone(),tt:c}}
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
+addEventListener('hashchange',()=>setView(location.hash.slice(1)));
+$('home').onclick=()=>frame(false);
+$('rot').onclick=e=>{controls.autoRotate=!controls.autoRotate;e.currentTarget.setAttribute('aria-pressed',controls.autoRotate)};
+$('mv').onclick=e=>{const p=$('panel').classList.toggle('open');e.currentTarget.setAttribute('aria-pressed',p)};
+$('snd').onclick=e=>{soundOn=!soundOn;e.currentTarget.setAttribute('aria-pressed',soundOn);e.currentTarget.textContent=soundOn?'音あり':'音なし';if(master)master.gain.value=soundOn?.55:0;audio()};
+
+/* ---------- movable parts ---------- */
+let cdOpen=0,cdTarget=0,feetV=0;
+function setSwivel(){const h=objs.MonitorHead;if(!h)return;h.rotation.set(THREE.MathUtils.degToRad(-$('tilt').value),THREE.MathUtils.degToRad(+$('swivel').value),0,'YXZ');$('swv').textContent=$('swivel').value+'°';$('tlv').textContent=$('tilt').value+'°'}
+$('swivel').oninput=setSwivel;$('tilt').oninput=setSwivel;
+$('cd').oninput=e=>{cdTarget=e.target.value/100};
+$('feet').oninput=e=>{feetV=e.target.value/100;for(const n of ['KB_FootHinge_L','KB_FootHinge_R'])if(objs[n])objs[n].rotation.x=THREE.MathUtils.degToRad(80*feetV);$('ftv').textContent=feetV>.95?'立てる':feetV<.05?'収納':'途中'};
+function toggleCD(){cdTarget=cdTarget>.5?0:1;sFloppy();if(S.on)ledBlink('LED_CD',1.2)}
+function pressAnim(o){if(!o.userData.press)return;tweens.push({o,t:0})}
+
+/* ---------- power + keys ---------- */
+function setLed(n,v){if(leds[n])leds[n].material.emissiveIntensity=v?2.2:0}
+const blink={};function ledBlink(n,d){blink[n]=performance.now()+d*1000}
+function togglePower(){audio();if(!S.on){S.on=true;S.t0=performance.now();S.phase='boot';S.notes='';S.num=true;S.caps=false;sPowerOn();if(powerRing){powerRing.removeFromParent();powerRing=null}
+  setTimeout(()=>{if(S.on){tone(1000,.14,'square',.08);['LED_Num','LED_Caps','LED_Scroll'].forEach(n=>ledBlink(n,.35))}},3200);
+  setTimeout(()=>{if(S.on){sFloppy();ledBlink('LED_FDD',1)}},5200);
+  [2.5,3.8,6.2,6.9,7.6,8.4].forEach(t=>setTimeout(()=>{if(S.on){sHdd();ledBlink('LED_HDD',.4)}},t*1000))}
+  else{snapCopy();S.on=false;S.phase='off';S.offT=performance.now();sPowerOff()}
+  updateHint()}
+function reset(){if(!S.on)return;snapCopy();S.t0=performance.now()+500;S.phase='boot';S.offT=performance.now();sPowerOff();setTimeout(()=>{if(S.on)sPowerOn()},500)}
+function snapCopy(){snap.getContext('2d').drawImage(sc,0,0)}
+const CH={Space:' ',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Backslash:'\\',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backquote:'`',NumpadDivide:'/',NumpadMultiply:'*',NumpadSubtract:'-',NumpadAdd:'+',NumpadDecimal:'.'};
+function keyChar(code){if(/^Key[A-Z]$/.test(code))return S.caps?code[3]:code[3].toLowerCase();if(/^Digit\d$/.test(code))return code[5];if(/^Numpad\d$/.test(code))return code[6];return CH[code]}
+function onKey(code,ch,silent){if(!silent)sClick();
+  if(code==='CapsLock'){S.caps=!S.caps}
+  if(code==='NumLock'){S.num=!S.num}
+  if(!S.on)return;
+  if(S.phase==='login'){S.phase='auth';S.authT=performance.now();sHdd();ledBlink('LED_HDD',.8);updateHint();return}
+  if(S.phase==='desktop'&&!OS.bye){if(!OS.wins.find(w=>w.id==='memo'&&!w.min)||topWin()?.id!=='memo')openApp('memo');if(code==='Backspace')S.notes=S.notes.slice(0,-1);else if(code==='Enter'||code==='NumpadEnter')S.notes+='\n';else{const c=ch!==undefined?ch:keyChar(code);if(c&&c.length===1)S.notes+=c}if(S.notes.length>600)S.notes=S.notes.slice(-600)}}
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.metaKey||e.ctrlKey&&e.code!=='ControlLeft')return;const o=objs['Key_'+e.code];if(o)pressAnim(o);if(!e.repeat)onKey(e.code,e.key.length===1?e.key:undefined);if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Backspace','Tab'].includes(e.code))e.preventDefault()});
+
+/* ---------- picking + mouse ---------- */
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let down=null,mdrag=null;
+const ACT=/^(PowerButton|ResetButton|CD_Eject|CD_Tray|FDD_Eject|Mon_Power|Mon_Btn_\d|Key_.+|Screen)$/;
+const MR={x:.09,z:.07};const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));const plane=new THREE.Plane(new THREE.Vector3(0,1,0),-0.003);
+function setRay(e){const r=canvas.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera)}
+function hitAll(e){setRay(e);const vis=Object.values(groups).filter(x=>x.visible);return ray.intersectObjects(vis,true).find(h=>h.object.visible)||null}
+function under(o,n){while(o){if(o.name===n)return o;o=o.parent}return null}
+function pick(e){const hit=hitAll(e);if(!hit)return null;let o=hit.object;while(o&&!ACT.test(o.name))o=o.parent;return o?{o,hit}:null}
+function mouseToCursor(){const p=objs.Mouse.position;setCursor((p.x/MR.x*.5+.5)*SW,(p.z/MR.z*.5+.5)*SH)}
+function cursorToMouse(){const p=objs.Mouse.position;p.x=(S.cx/SW-.5)*2*MR.x;p.z=(S.cy/SH-.5)*2*MR.z;cableDirty=true}
+function planeLocal(){const p=new THREE.Vector3();if(!ray.ray.intersectPlane(plane,p))return null;return groups.Mouse.worldToLocal(p)}
+function mouseClick(right){const b=objs[right?'Mouse_BtnR':'Mouse_BtnL'];if(b)pressAnim(b);noise(.02,.35,'highpass',4200);tone(2200,.015,'square',.03);if(S.on)osClick(S.cx,S.cy,right)}
+canvas.addEventListener('pointerdown',e=>{audio();down={x:e.clientX,y:e.clientY,t:performance.now()};const h=hitAll(e);
+  if(h&&under(h.object,'MouseSet')){controls.enabled=false;const l=planeLocal();const onMouse=!!under(h.object,'Mouse');mdrag={off:onMouse&&l?l.sub(objs.Mouse.position):new THREE.Vector3(),onMouse,btn:under(h.object,'Mouse_BtnL')?'L':under(h.object,'Mouse_BtnR')?'R':null,moved:false};try{canvas.setPointerCapture(e.pointerId)}catch(_){}}},{capture:true});
+canvas.addEventListener('pointermove',e=>{
+  if(mdrag&&down){if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>5)mdrag.moved=true;if(!mdrag.moved)return;setRay(e);const l=planeLocal();if(!l)return;l.sub(mdrag.off);const m=objs.Mouse.position;m.x=clamp(l.x,-MR.x,MR.x);m.z=clamp(l.z,-MR.z,MR.z);cableDirty=true;mouseToCursor();return}
+  if(e.pointerType!=='mouse'||down)return;const h=hitAll(e);canvas.style.cursor=h&&(under(h.object,'MouseSet')||pick(e))?'pointer':'grab'});
+function endDrag(e){if(!mdrag)return false;const md=mdrag;mdrag=null;controls.enabled=true;down=null;
+  if(!md.moved){if(md.btn)mouseClick(md.btn==='R');else if(!md.onMouse){setRay(e);const l=planeLocal();if(l){const m=objs.Mouse.position;m.x=clamp(l.x,-MR.x,MR.x);m.z=clamp(l.z,-MR.z,MR.z);cableDirty=true;mouseToCursor()}}}return true}
+canvas.addEventListener('pointerup',e=>{if(endDrag(e))return;if(!down)return;const d=Math.hypot(e.clientX-down.x,e.clientY-down.y);const dt=performance.now()-down.t;down=null;if(d>8||dt>600)return;const p=pick(e);if(!p)return;act(p.o,p.hit)});
+canvas.addEventListener('pointercancel',()=>{mdrag=null;controls.enabled=true;down=null});
+function act(o,hit){const n=o.name;audio();
+  if(n==='PowerButton'||n==='Mon_Power'){pressAnim(o);sButton();togglePower()}
+  else if(n==='ResetButton'){pressAnim(o);sButton();reset()}
+  else if(n==='CD_Eject'||n==='CD_Tray'){pressAnim(objs.CD_Eject);sButton();toggleCD()}
+  else if(n==='FDD_Eject'){pressAnim(o);sButton()}
+  else if(/^Mon_Btn_/.test(n)){pressAnim(o);sClick();const i=+n.slice(8);if(i===5)S.bright=Math.max(.45,S.bright-.15);if(i===6)S.bright=Math.min(1.4,S.bright+.15)}
+  else if(/^Key_/.test(n)){pressAnim(o);onKey(n.slice(4))}
+  else if(n==='Screen'&&hit&&hit.uv&&S.on){setCursor(hit.uv.x*SW,hit.uv.y*SH);cursorToMouse();mouseClick(false)}}
+let mcable=null,cableMat=null,cableDirty=true;
+const MA=[[0.45,-0.26,0.003],[0.36,0.0,0.003],[0.33,0.30,0.003],[0.0,0.40,0.003],[-0.28,0.37,0.02],[-0.37,0.3345,0.236],[-0.37,0.2845,0.276]].map(a=>new THREE.Vector3(a[0],a[2],-a[1]));
+function rebuildCable(){const m=objs.Mouse;if(!m||!cableMat)return;cableDirty=false;m.updateMatrixWorld(true);const P=[[0,.012,-.064],[0,.007,-.09],[0,.0005,-.118]].map(v=>m.localToWorld(new THREE.Vector3(...v)));
+  const geo=new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...P,...MA],false,'catmullrom',.4),200,.0022,8);if(!mcable){mcable=new THREE.Mesh(geo,cableMat);mcable.castShadow=true;scene.add(mcable)}else{mcable.geometry.dispose();mcable.geometry=geo}}
+
+function updateHint(){const h=$('hint');let t;
+  if(view==='mouse'&&!(S.on&&S.phase==='desktop'))t='<b>マウスをドラッグ</b>するとパッドの上を動きます。ボタンもタップで押せます';
+  else if(!S.on)t=view==='keyboard'?'キーをタップすると押せます。電源は<b>本体</b>のボタンから':view==='monitor'?'右下の<b>電源ボタン</b>でも電源が入ります':'<b>本体の紫の電源ボタン</b>をタップしてください';
+  else if(S.phase==='boot')t='起動中… CRTが温まるのを待ってね';
+  else if(S.phase==='login')t='<b>キーボードのキー</b>を押すか、マウスで<b>OK</b>をクリックしてログイン';
+  else if(S.phase==='auth')t='ログオン中…';
+  else t=view==='mouse'?'マウスを動かすと画面のカーソルも動きます。<b>デスク</b>表示で画面を見ながら操作してね':'<b>マウスをドラッグ</b>でカーソル移動、<b>左ボタン</b>をタップでクリック。右ボタンでメニュー';
+  h.innerHTML=t+'<br><small style="color:var(--soft)">ドラッグで360°回転・ピンチ／ホイールで拡大縮小</small>'}
+
+/* ---------- CRT drawing ---------- */
+const F='"DotGothic16","Hiragino Sans",monospace',FV='"VT323","DotGothic16",monospace';
+function bev(x,y,w,h,inset,face='#cfcabf'){g.fillStyle=face;g.fillRect(x,y,w,h);g.fillStyle=inset?'#6b665c':'#fbfaf6';g.fillRect(x,y,w,2);g.fillRect(x,y,2,h);g.fillStyle=inset?'#fbfaf6':'#6b665c';g.fillRect(x,y+h-2,w,2);g.fillRect(x+w-2,y,2,h)}
+function txt(s,x,y,size,col,font=F,align='left',glow=6){g.font=size+'px '+font;g.textAlign=align;g.textBaseline='top';g.fillStyle=col;g.shadowColor=col;g.shadowBlur=glow;g.fillText(s,x,y);g.shadowBlur=0}
+function bios(t){g.fillStyle='#000';g.fillRect(0,0,SW,SH);const c='#c9c9c9';
+  // original badge
+  g.fillStyle='#1f7a5a';g.fillRect(SW-150,30,110,62);g.fillStyle='#e4c75a';for(let i=0;i<4;i++)g.fillRect(SW-140+i*24,42,16,38-i*8);txt('KAIRO',SW-95,96,20,'#7fe0b8',FV,'center',4);
+  txt('KAIRO SYSTEMS BIOS  Rev 2.17',30,30,28,c,FV);txt('Copyright (C) 1997  Kairo Computer Works',30,58,28,c,FV);
+  const L=[[.3,'Main Processor : K233 MMX-class 233MHz'],[.5,null],[2.2,'Primary Master : KAIRO HD-4300   4.3GB'],[2.6,'Primary Slave  : KAIRO CD-24X ATAPI'],[3.0,'Floppy Drive A : 1.44M, 3.5 in.'],[3.4,'Verifying system data ........ OK'],[4.0,'Starting KAIRO/OS ...']];
+  let y=130;for(const [at,s] of L){if(t<at)break;if(s===null){const m=Math.min(65536,Math.floor((t-.5)/1.4*65536/1024)*1024);txt('Memory Test    : '+m+'K'+(t>1.9?' OK':''),30,y,28,c,FV)}else txt(s,30,y,28,c,FV);y+=32}
+  txt('Press DEL to enter SETUP',30,SH-52,26,c,FV)}
+function splash(t){const gr=g.createLinearGradient(0,0,0,SH);gr.addColorStop(0,'#12233b');gr.addColorStop(1,'#245a63');g.fillStyle=gr;g.fillRect(0,0,SW,SH);
+  const cx=SW/2,cy=232;const cols=['#f2b84b','#e0763d','#c2416b','#2fa39a'];cols.forEach((c,i)=>{g.beginPath();g.arc(cx,cy,92-i*20,Math.PI,0);g.lineWidth=14;g.strokeStyle=c;g.stroke()});
+  g.fillStyle='#12233b';g.fillRect(cx-120,cy+1,240,8);
+  txt('KAIRO/OS',cx,cy+26,64,'#f4efe2',F,'center',10);txt('Version 3.1',cx,cy+100,22,'#a9d6d0',F,'center',4);
+  const n=14,on=Math.floor(t*9)%(n+4);g.strokeStyle='#a9d6d0';g.lineWidth=2;g.strokeRect(cx-150,SH-110,300,22);for(let i=0;i<n;i++)if(i<=on&&i>on-4){g.fillStyle='#f2b84b';g.fillRect(cx-146+i*21,SH-106,17,14)}
+  txt('起動しています…',cx,SH-74,20,'#d7e9e5',F,'center',4)}
+function desk(bg1='#1d6e69',bg2='#1a6560'){g.fillStyle=bg1;g.fillRect(0,0,SW,SH);g.fillStyle=bg2;for(let y=0;y<SH;y+=4)for(let x=(y/4%2)*2;x<SW;x+=4)g.fillRect(x,y,2,2)}
+function loginScreen(t,auth){desk();const w=440,h=240,x=(SW-w)/2,y=150;
+  g.fillStyle='rgba(0,0,0,.35)';g.fillRect(x+8,y+8,w,h);bev(x,y,w,h,false);
+  g.fillStyle='#b0502f';g.fillRect(x+4,y+4,w-8,30);g.fillStyle='rgba(255,255,255,.18)';for(let i=x+170;i<x+w-40;i+=6)g.fillRect(i,y+10,3,18);
+  txt('KAIRO/OS ログオン',x+12,y+9,19,'#fff',F,'left',0);bev(x+w-30,y+8,22,22,false);txt('×',x+w-19,y+8,18,'#222',F,'center',0);
+  // key icon
+  g.fillStyle='#e2b23e';g.beginPath();g.arc(x+50,y+82,16,0,7);g.fill();g.fillRect(x+60,y+78,40,8);g.fillRect(x+88,y+86,6,10);g.fillStyle='#cfcabf';g.beginPath();g.arc(x+46,y+82,5,0,7);g.fill();
+  txt('ユーザー名',x+120,y+56,18,'#222',F,'left',0);bev(x+230,y+52,190,30,true,'#fff');txt('レイ',x+238,y+57,19,'#111',F,'left',0);
+  txt('パスワード',x+120,y+100,18,'#222',F,'left',0);bev(x+230,y+96,190,30,true,'#fff');
+  const dots=auth?Math.min(6,Math.floor(auth*9)):0;txt('●'.repeat(dots),x+238,y+102,16,'#111',F,'left',0);
+  if(!auth&&Math.floor(t*2)%2){g.fillStyle='#111';g.fillRect(x+238,y+101,2,20)}
+  bev(x+w-210,y+h-56,90,34,false);txt('OK',x+w-165,y+h-49,19,'#222',F,'center',0);bev(x+w-110,y+h-56,90,34,false);txt('取消',x+w-65,y+h-49,19,'#222',F,'center',0);
+  if(auth){if(auth>.75){g.fillStyle='rgba(0,0,0,.5)';g.fillRect(0,0,SW,SH);bev(SW/2-150,SH/2-30,300,60,false);txt('ログオン中…',SW/2,SH/2-13,22,'#222',F,'center',0)}}
+  else if(Math.floor(t*1.6)%2)txt('▶ どれかキーを押してログイン',SW/2,y+h+40,24,'#fff8d8',F,'center',8)}
+const ICONS=[['マイマシン','machine',ic=>{g.fillStyle='#d8d2bf';g.fillRect(ic.x+8,ic.y,40,32);g.fillStyle='#2a6fb0';g.fillRect(ic.x+13,ic.y+5,30,21);g.fillStyle='#bdb7a3';g.fillRect(ic.x+18,ic.y+33,20,5);g.fillRect(ic.x+6,ic.y+38,44,6)}],
+ ['書類','docs',ic=>{g.fillStyle='#e9b949';g.fillRect(ic.x+6,ic.y+6,20,8);g.fillStyle='#f4cf63';g.fillRect(ic.x+6,ic.y+12,44,30);g.fillStyle='#c9952b';g.fillRect(ic.x+6,ic.y+40,44,3)}],
+ ['メモ','memo',ic=>{g.fillStyle='#fff';g.fillRect(ic.x+12,ic.y,32,42);g.fillStyle='#7aa7d9';for(let i=0;i<5;i++)g.fillRect(ic.x+16,ic.y+8+i*7,24,2);g.fillStyle='#c94b4b';g.fillRect(ic.x+12,ic.y,32,4)}],
+ ['おえかき','paint',ic=>{g.fillStyle='#e7d9b8';g.beginPath();g.ellipse(ic.x+28,ic.y+22,24,18,0,0,7);g.fill();['#d6453a','#3a7bd6','#40b04a','#f0c83a'].forEach((c,i)=>{g.fillStyle=c;g.beginPath();g.arc(ic.x+14+i*9,ic.y+16+(i%2)*8,4,0,7);g.fill()})}],
+ ['ゲーム','game',ic=>{g.fillStyle='#333';g.fillRect(ic.x+8,ic.y+28,40,14);g.fillStyle='#666';g.fillRect(ic.x+26,ic.y+6,4,24);g.fillStyle='#d6453a';g.beginPath();g.arc(ic.x+28,ic.y+8,7,0,7);g.fill()}],
+ ['ごみ箱','trash',ic=>{g.fillStyle='#b9bcc0';g.fillRect(ic.x+14,ic.y+8,28,34);g.fillStyle='#8a8d91';g.fillRect(ic.x+10,ic.y+4,36,5);for(let i=0;i<3;i++)g.fillRect(ic.x+19+i*8,ic.y+13,3,24)}]];
+const ICON_FN=Object.fromEntries(ICONS.map(i=>[i[1],i[2]]));
+const WALLS=[['#1d6e69','#1a6560'],['#4f4577','#483f6d'],['#7a5a2e','#6f5229'],['#2e4f7a','#294870'],['#5e6b3a','#556135']];
+const OS={wins:[],menu:false,ctx:null,wall:0,pen:false,color:'#1d1d1d',score:0,star:{x:180,y:100},starT:0,drag:null,bye:0};
+const pc=document.createElement('canvas');pc.width=380;pc.height=196;const pg=pc.getContext('2d');function clearPaint(){pg.fillStyle='#fff';pg.fillRect(0,0,pc.width,pc.height)}clearPaint();
+const APPS={memo:{t:'メモ ― ようこそ.txt',w:540,h:320},machine:{t:'マイマシン',w:430,h:300},docs:{t:'書類',w:420,h:220},paint:{t:'おえかき',w:420,h:300},game:{t:'スターキャッチ',w:420,h:300},trash:{t:'ごみ箱',w:340,h:170}};
+const MENU=[['メモ','memo'],['おえかき','paint'],['スターキャッチ','game'],['マイマシン','machine'],['書類','docs'],['ごみ箱','trash'],['電源を切る','off']];
+const PAL=['#1d1d1d','#ffffff','#d6453a','#f0c83a','#40b04a','#3a7bd6','#8a4bc2','#b0502f'];
+const inR=(x,y,r)=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h;
+function menuRect(){const h=MENU.length*34+12;return{x:6,y:SH-44-h-2,w:230,h}}
+function openApp(id){let w=OS.wins.find(x=>x.id===id);if(w){w.min=false;focusWin(w);return w}const A=APPS[id];const n=OS.wins.length;w={id,t:A.t,w:A.w,h:A.h,x:Math.min(SW-A.w-10,120+n*28),y:Math.min(SH-50-A.h,30+n*24),min:false};OS.wins.push(w);return w}
+function focusWin(w){OS.wins=OS.wins.filter(x=>x!==w);OS.wins.push(w)}
+function topWin(){for(let i=OS.wins.length-1;i>=0;i--)if(!OS.wins[i].min)return OS.wins[i];return null}
+function wrapLines(text,maxW,font){g.font=font;const out=[];for(const L of text.split('\n')){let cur='';for(const ch of L){if(g.measureText(cur+ch).width>maxW){out.push(cur);cur=ch}else cur+=ch}out.push(cur)}return out}
+const APPDRAW={
+ memo(b,t){bev(b.x,b.y,b.w,b.h,true,'#fffdf6');g.save();g.beginPath();g.rect(b.x+4,b.y+4,b.w-8,b.h-8);g.clip();
+  const L=wrapLines('ようこそ、レイさん！\nKAIRO/OS 3.1 へようこそ。\nマウスでアイコンを開いたり、キーボードで\nここに文字を書いたりできます。\n――――――――――――\n'+S.notes,b.w-30,'18px '+F);const n=Math.floor((b.h-14)/23);const vis=L.slice(-n);
+  vis.forEach((s,i)=>txt(s,b.x+12,b.y+8+i*23,18,'#1d1d1d',F,'left',0));if(Math.floor(t*2)%2){g.font='18px '+F;g.fillStyle='#1d1d1d';g.fillRect(b.x+12+g.measureText(vis[vis.length-1]||'').width+1,b.y+8+(vis.length-1)*23,2,20)}g.restore()},
+ machine(b){bev(b.x,b.y,b.w,b.h,true,'#f4f1ea');ICON_FN.machine({x:b.x+14,y:b.y+14});
+  ['KAIRO PRO 233','CPU: K233 MMX-class 233MHz','メモリ: 64MB','OS: KAIRO/OS 3.1'].forEach((s,i)=>txt(s,b.x+84,b.y+12+i*24,i?16:20,'#222',F,'left',0));
+  [['A: フロッピー','1.44MB',0],['C: ハードディスク','4.3GB',.58],['D: CD-ROM','650MB',1]].forEach(([n,c,u],i)=>{const y=b.y+120+i*40;txt(n,b.x+14,y,16,'#222',F,'left',0);bev(b.x+190,y,b.w-270,18,true,'#fff');g.fillStyle='#3a7bd6';g.fillRect(b.x+192,y+2,(b.w-274)*u,14);txt(c,b.x+b.w-12,y,15,'#444',F,'right',0)})},
+ docs(b){bev(b.x,b.y,b.w,b.h,true,'#fff');[['ようこそ.txt','memo'],['らくがき.bmp','paint'],['スター.exe','game']].forEach(([n,id],i)=>{const x=b.x+20+i*130,y=b.y+20;ICON_FN[id]({x:x+20,y});txt(n,x+48,y+52,15,'#222',F,'center',0)});txt('3 個のファイル',b.x+12,b.y+b.h-26,14,'#666',F,'left',0)},
+ paint(b){bev(b.x,b.y,b.w,b.h,false);PAL.forEach((c,i)=>{bev(b.x+8+i*30,b.y+6,26,26,c===OS.color,'#cfcabf');g.fillStyle=c;g.fillRect(b.x+12+i*30,b.y+10,18,18)});bev(b.x+252,b.y+6,64,26,false);txt('けす',b.x+284,b.y+9,16,'#222',F,'center',0);
+  txt(OS.pen?'✎ かいてる':'クリックでペン',b.x+b.w-6,b.y+10,14,OS.pen?'#b0502f':'#555',F,'right',0);bev(b.x+8,b.y+38,pc.width+4,pc.height+4,true,'#fff');g.drawImage(pc,b.x+10,b.y+40)},
+ game(b,t,now){bev(b.x,b.y,b.w,b.h,true,'#0d1426');if(now-OS.starT>1500){OS.starT=now;OS.star={x:20+Math.random()*(b.w-40),y:40+Math.random()*(b.h-60)}}
+  for(let i=0;i<40;i++){g.fillStyle='rgba(255,255,255,.5)';g.fillRect(b.x+(i*97%b.w),b.y+(i*61%b.h),2,2)}
+  const s=OS.star,cx=b.x+s.x,cy=b.y+s.y;g.fillStyle='#f6d54a';g.beginPath();for(let k=0;k<10;k++){const r=k%2?8:19,a=-Math.PI/2+k*Math.PI/5;g.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r)}g.fill();
+  txt('スコア '+OS.score,b.x+12,b.y+8,18,'#f6d54a',F,'left',4);txt('星をクリック！',b.x+b.w-12,b.y+8,16,'#a9c4ff',F,'right',0)},
+ trash(b){bev(b.x,b.y,b.w,b.h,true,'#fff');ICON_FN.trash({x:b.x+16,y:b.y+16});txt('ごみ箱は空です。',b.x+90,b.y+34,18,'#222',F,'left',0)}};
+const APPCLICK={
+ docs(x,y){[['memo'],['paint'],['game']].forEach(([id],i)=>{if(x>20+i*130&&x<130+i*130&&y>10&&y<90)openApp(id)})},
+ paint(x,y){if(y>4&&y<34){const i=Math.floor((x-8)/30);if(i>=0&&i<PAL.length&&x<8+PAL.length*30){OS.color=PAL[i];OS.pen=false}else if(x>252&&x<316){clearPaint();OS.pen=false}return}
+  if(x>10&&x<10+pc.width&&y>40&&y<40+pc.height){OS.pen=!OS.pen;if(OS.pen){pg.fillStyle=OS.color;pg.beginPath();pg.arc(x-10,y-40,OS.color==='#ffffff'?5:1.6,0,7);pg.fill()}}},
+ game(x,y){const s=OS.star;if(Math.hypot(x-s.x,y-s.y)<24){OS.score++;OS.starT=0;tone(880,.08,'square',.06);tone(1320,.12,'square',.05,.08)}}};
+function drawWin(w,focused,t,now){const {x,y}=w;g.fillStyle='rgba(0,0,0,.3)';g.fillRect(x+7,y+7,w.w,w.h);bev(x,y,w.w,w.h,false);g.fillStyle=focused?'#b0502f':'#8d877c';g.fillRect(x+4,y+4,w.w-8,28);
+ if(focused){g.fillStyle='rgba(255,255,255,.18)';for(let i=x+w.w*.55;i<x+w.w-66;i+=6)g.fillRect(i,y+9,3,18)}
+ txt(w.t,x+12,y+8,18,'#fff',F,'left',0);bev(x+w.w-56,y+8,22,20,false);g.fillStyle='#222';g.fillRect(x+w.w-50,y+21,10,3);bev(x+w.w-30,y+8,22,20,false);txt('×',x+w.w-19,y+6,18,'#222',F,'center',0);
+ APPDRAW[w.id]({x:x+8,y:y+38,w:w.w-16,h:w.h-46},t,now)}
+function drawCursor(){const x=S.cx,y=S.cy;g.save();g.translate(x,y);g.scale(1.35,1.35);g.beginPath();g.moveTo(0,0);g.lineTo(0,23);g.lineTo(5.5,17.5);g.lineTo(9.5,26.5);g.lineTo(13.5,24.5);g.lineTo(9.5,16);g.lineTo(16.5,16);g.closePath();g.fillStyle='#fff';g.shadowColor='rgba(0,0,0,.4)';g.shadowBlur=3;g.fill();g.shadowBlur=0;g.lineWidth=1.6;g.strokeStyle='#111';g.stroke();g.restore()}
+function desktop(t,fade,now){const W=WALLS[OS.wall];desk(W[0],W[1]);
+ ICONS.forEach(([lab,id,fn],i)=>{const ic={x:24,y:24+i*82};if(inR(S.cx,S.cy,{x:14,y:20+i*82,w:80,h:72})&&!OS.menu){g.fillStyle='rgba(255,255,255,.16)';g.fillRect(14,20+i*82,80,72)}fn(ic);txt(lab,ic.x+28,ic.y+48,16,'#fff',F,'center',0)});
+ const top=topWin();OS.wins.forEach(w=>{if(!w.min)drawWin(w,w===top,t,now)});
+ bev(0,SH-44,SW,44,false);bev(6,SH-38,118,32,OS.menu);g.fillStyle='#b0502f';g.beginPath();g.moveTo(22,SH-22);g.lineTo(30,SH-31);g.lineTo(38,SH-22);g.lineTo(30,SH-13);g.fill();txt('KAIRO',46,SH-33,19,'#222',F,'left',0);
+ OS.wins.forEach((w,i)=>{const on=w===top;bev(134+i*150,SH-38,144,32,on,on?'#e3dfd4':'#cfcabf');g.save();g.beginPath();g.rect(136+i*150,SH-36,140,28);g.clip();txt(w.t,142+i*150,SH-31,15,'#222',F,'left',0);g.restore()});
+ const d=new Date();const hm=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');bev(SW-110,SH-38,104,32,true,'#d8d3c7');txt(hm,SW-58,SH-32,19,'#222',F,'center',0);
+ g.fillStyle='#444';g.fillRect(SW-100,SH-27,6,8);g.beginPath();g.moveTo(SW-94,SH-27);g.lineTo(SW-88,SH-32);g.lineTo(SW-88,SH-14);g.lineTo(SW-94,SH-19);g.fill();
+ if(OS.menu){const m=menuRect();bev(m.x,m.y,m.w,m.h,false);g.fillStyle='#b0502f';g.fillRect(m.x+4,m.y+4,28,m.h-8);g.save();g.translate(m.x+24,m.y+m.h-12);g.rotate(-Math.PI/2);txt('KAIRO/OS',0,-14,18,'#fff',F,'left',0);g.restore();
+  MENU.forEach(([l,id],i)=>{const r={x:m.x+34,y:m.y+6+i*34,w:m.w-40,h:34};if(id==='off'){g.fillStyle='#8d877c';g.fillRect(r.x,r.y,r.w,1)}if(inR(S.cx,S.cy,r)){g.fillStyle='#b0502f';g.fillRect(r.x,r.y,r.w,r.h)}const hv=inR(S.cx,S.cy,r);g.save();g.scale(.42,.42);ICON_FN[id==='off'?'machine':id]&&ICON_FN[id==='off'?'machine':id]({x:(r.x+4)/.42,y:(r.y+5)/.42});g.restore();txt(l,r.x+34,r.y+7,17,hv?'#fff':'#222',F,'left',0)})}
+ if(OS.ctx){const c=OS.ctx;bev(c.x,c.y,200,68,false);['壁紙を変える','ウィンドウを全部閉じる'].forEach((l,i)=>{const r={x:c.x+4,y:c.y+4+i*30,w:192,h:30};const hv=inR(S.cx,S.cy,r);if(hv){g.fillStyle='#b0502f';g.fillRect(r.x,r.y,r.w,r.h)}txt(l,r.x+10,r.y+6,16,hv?'#fff':'#222',F,'left',0)})}
+ if(OS.bye){g.fillStyle='rgba(0,0,0,.55)';g.fillRect(0,0,SW,SH);bev(SW/2-190,SH/2-40,380,80,false);txt('電源を切る準備をしています…',SW/2,SH/2-12,20,'#222',F,'center',0)}
+ if(fade<1){g.fillStyle=`rgba(0,0,0,${1-fade})`;g.fillRect(0,0,SW,SH)}}
+function setCursor(x,y){const px=S.cx,py=S.cy;S.cx=Math.max(0,Math.min(SW-1,x));S.cy=Math.max(0,Math.min(SH-1,y));
+ if(OS.drag){const w=OS.drag.w;w.x=Math.max(60-w.w,Math.min(SW-60,S.cx-OS.drag.dx));w.y=Math.max(0,Math.min(SH-80,S.cy-OS.drag.dy))}
+ if(OS.pen){const w=topWin();if(w&&w.id==='paint'){const ox=w.x+8+10,oy=w.y+38+40;pg.strokeStyle=OS.color;pg.lineWidth=OS.color==='#ffffff'?10:3.2;pg.lineCap='round';pg.lineJoin='round';pg.beginPath();pg.moveTo(px-ox,py-oy);pg.lineTo(S.cx-ox,S.cy-oy);pg.stroke()}else OS.pen=false}}
+function shutdown(){OS.bye=1;setTimeout(()=>{OS.bye=0;if(S.on&&S.phase==='desktop')togglePower()},1600)}
+function osClick(x,y,right){
+ if(S.phase==='login'){const w=440,h=240,X=(SW-w)/2,Y=150;if(inR(x,y,{x:X+w-210,y:Y+h-56,w:90,h:34}))onKey('Enter',undefined,true);return}
+ if(S.phase!=='desktop'||OS.bye)return;
+ if(OS.drag){OS.drag=null;return}
+ if(OS.ctx){const c=OS.ctx;OS.ctx=null;const i=Math.floor((y-c.y-4)/30);if(x>c.x&&x<c.x+200&&i>=0&&i<2){if(i===0)OS.wall=(OS.wall+1)%WALLS.length;else{OS.wins=[];OS.pen=false}}return}
+ if(right){OS.ctx={x:Math.min(x,SW-204),y:Math.min(y,SH-116)};OS.menu=false;return}
+ if(OS.menu){const m=menuRect();if(inR(x,y,m)){const i=Math.floor((y-m.y-6)/34);const it=MENU[i];if(it){OS.menu=false;if(it[1]==='off')shutdown();else openApp(it[1])}return}OS.menu=false;if(!(y>SH-44&&x<124))return}
+ if(y>SH-44){if(x>6&&x<124){OS.menu=!OS.menu;return}const tw=OS.wins[Math.floor((x-134)/150)];if(tw&&x>134&&(x-134)%150<144){if(tw.min){tw.min=false;focusWin(tw)}else if(topWin()===tw)tw.min=true;else focusWin(tw)}return}
+ for(let i=OS.wins.length-1;i>=0;i--){const w=OS.wins[i];if(w.min||!inR(x,y,w))continue;focusWin(w);
+  if(y<w.y+32){if(x>w.x+w.w-30&&x<w.x+w.w-8){OS.wins.splice(OS.wins.indexOf(w),1);if(w.id==='paint')OS.pen=false}else if(x>w.x+w.w-56&&x<w.x+w.w-34){w.min=true;OS.pen=false}else OS.drag={w,dx:x-w.x,dy:y-w.y}}
+  else if(APPCLICK[w.id])APPCLICK[w.id](x-(w.x+8),y-(w.y+38),w);return}
+ ICONS.forEach(([l,id],i)=>{if(inR(x,y,{x:14,y:20+i*82,w:80,h:72}))openApp(id)})}
+let lastDraw=0,glowCol=new THREE.Color();
+function drawScreen(now){
+  if(!screenMat)return;
+  if(!S.on){const k=(now-S.offT)/1000;
+    if(k<.5){g.fillStyle='#000';g.fillRect(0,0,SW,SH);const sy=Math.max(.004,1-k/.22),sx=k<.22?1:Math.max(0,1-(k-.22)/.25);g.save();g.translate(SW/2,SH/2);g.scale(sx,sy);g.globalAlpha=1;g.drawImage(snap,-SW/2,-SH/2);g.globalCompositeOperation='lighter';g.fillStyle='rgba(255,255,255,.6)';g.fillRect(-SW/2,-SH/2,SW,SH);g.restore();g.globalCompositeOperation='source-over';stex.needsUpdate=true;screenMat.emissiveIntensity=1.8*(1-k/.5);glow.intensity=0}
+    else if(screenMat.emissiveIntensity!==0){screenMat.emissiveIntensity=0;glow.intensity=0;g.fillStyle='#000';g.fillRect(0,0,SW,SH);stex.needsUpdate=true}
+    return}
+  const t=(now-S.t0)/1000;let inten=1.35,col='#9fdad6';
+  if(t<0){g.fillStyle='#000';g.fillRect(0,0,SW,SH);inten=0}
+  else if(t<.35){g.fillStyle='#000';g.fillRect(0,0,SW,SH);inten=0}
+  else if(t<1.1){const k=(t-.35)/.75;g.fillStyle='#000';g.fillRect(0,0,SW,SH);const h=Math.max(3,SH*Math.pow(k,3));const a=1-k*.7;g.fillStyle=`rgba(235,245,255,${a})`;g.shadowColor='#fff';g.shadowBlur=30;g.fillRect(0,SH/2-h/2,SW,h);g.shadowBlur=0;inten=2.2-k;col='#dfefff'}
+  else if(t<2.1){const k=(t-1.1);g.fillStyle=`rgb(${40-k*35|0},${44-k*38|0},${46-k*40|0})`;g.fillRect(0,0,SW,SH);for(let i=0;i<500;i++){const v=Math.random()*160*(1-k)|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(Math.random()*SW,Math.random()*SH,3,2)}inten=1.2;col='#8899aa'}
+  else if(t<6.9){bios(t-2.1);col='#7c8088'}
+  else if(t<9.6){splash(t-6.9);col='#4b7fa0'}
+  else{if(S.phase==='boot'){S.phase='login';updateHint()}
+    if(S.phase==='login')loginScreen(t,0);
+    else if(S.phase==='auth'){const a=(now-S.authT)/1000;loginScreen(t,a);if(a>1.6){S.phase='desktop';S.welT=now;OS.wins=[];OS.menu=false;OS.ctx=null;openApp('memo');sChime();updateHint()}}
+    else{const f=Math.min(1,(now-S.welT)/700);desktop(t,f,now)}
+    if(S.phase==='login'||S.phase==='desktop')drawCursor();
+    col='#5fb3a8'}
+  // CRT post: rolling bar, scanlines, vignette, flicker
+  const ry=((now/1000)%7)/7*(SH+160)-80;const rb=g.createLinearGradient(0,ry-60,0,ry+60);rb.addColorStop(0,'rgba(255,255,255,0)');rb.addColorStop(.5,'rgba(255,255,255,.035)');rb.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=rb;g.fillRect(0,ry-60,SW,120);
+  g.drawImage(fx,0,0);stex.needsUpdate=true;
+  const warm=Math.min(1,Math.max(.25,(t-1.1)/3.5));const flick=.97+Math.random()*.03+(t<4&&Math.random()<.06?-.12:0);
+  screenMat.emissiveIntensity=inten*warm*flick*S.bright;glowCol.set(col);glow.color.copy(glowCol);glow.intensity=.16*screenMat.emissiveIntensity}
+
+/* ---------- loop ---------- */
+const clock=new THREE.Clock();
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?44:32;camera.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+const tmpV=new THREE.Vector3();
+renderer.setAnimationLoop(()=>{const dt=Math.min(.05,clock.getDelta());const now=performance.now();
+  if(camAnim){camAnim.t=Math.min(1,camAnim.t+dt/.8);const e=1-Math.pow(1-camAnim.t,3);camera.position.lerpVectors(camAnim.fp,camAnim.tp,e);controls.target.lerpVectors(camAnim.ft,camAnim.tt,e);if(camAnim.t>=1)camAnim=null}
+  controls.update();
+  for(let i=tweens.length-1;i>=0;i--){const tw=tweens[i];tw.t+=dt/.16;const k=tw.t<.5?tw.t*2:Math.max(0,2-tw.t*2);tw.o.position.copy(tw.o.userData.rest).addScaledVector(tw.o.userData.press,k);if(tw.t>=1){tw.o.position.copy(tw.o.userData.rest);tweens.splice(i,1)}}
+  if(objs.CD_Tray){cdOpen+=(cdTarget-cdOpen)*Math.min(1,dt*3.2);if(Math.abs(cdTarget-cdOpen)<.001)cdOpen=cdTarget;const tr=objs.CD_Tray;tr.userData.rest0=tr.userData.rest0||tr.position.clone();tr.position.copy(tr.userData.rest0).add(tmpV.set(0,0,.118*cdOpen));$('cd').value=Math.round(cdTarget*100);$('cdv').textContent=cdOpen>.98?'開':cdOpen<.02?'閉':'…'}
+  if(powerRing){const p=.5+.5*Math.sin(now/260);powerRing.material.opacity=.25+.6*p;powerRing.scale.setScalar(1+.12*p)}
+  if(screenMat){
+    const on=S.on,bt=(now-S.t0)/1000;
+    setLed('LED_Power',on);setLed('LED_Monitor',on);
+    const b=n=>blink[n]&&now<blink[n];
+    setLed('LED_HDD',on&&b('LED_HDD')&&Math.random()<.6);setLed('LED_CD',on&&b('LED_CD')&&Math.random()<.5);setLed('LED_FDD',on&&b('LED_FDD'));
+    setLed('LED_Num',on&&(b('LED_Num')||(bt>3.6&&S.num)));setLed('LED_Caps',on&&(b('LED_Caps')||S.caps));setLed('LED_Scroll',on&&b('LED_Scroll'));
+    if(now-lastDraw>33||(!S.on&&now-S.offT<600)){lastDraw=now;drawScreen(now)}
+    const sw=objs.Screen;sw.getWorldPosition(tmpV);const fw=new THREE.Vector3(0,0,1).applyQuaternion(sw.getWorldQuaternion(new THREE.Quaternion()));glow.position.copy(tmpV).addScaledVector(fw,.22);glow.visible=groups.Monitor.visible}
+  if(cableDirty)rebuildCable();if(mcable)mcable.visible=!!groups.Mouse&&groups.Mouse.visible;
+  renderer.render(scene,camera)});
+window.__kairo={act:n=>act(objs[n]),S,OS,setView,camera,controls,objs,osClick,setCursor,cursorToMouse,mouseClick};
+document.fonts&&Promise.all([document.fonts.load('20px "DotGothic16"','あいうアイウ漢字ようこそ'),document.fonts.load('28px "VT323"','KAIRO')]).catch(()=>{});
+}
+</script>
+</body>
+</html>
