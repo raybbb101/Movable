@@ -45,16 +45,29 @@ button{font:inherit;color:inherit}
 #load div{text-align:center;font-family:"DotGothic16",system-ui,sans-serif}
 #bar{width:220px;height:10px;border:2px solid var(--ink);margin:12px auto 0;padding:1px}
 #bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,var(--acc) 0 10px,transparent 10px 12px)}
+.chip.acc{background:var(--acc);color:#fff;border-color:transparent}
+#arv{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:#000}
+#c{z-index:1}#arhand{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.top,.bottom,.panel{z-index:3}
+#arui{display:none;position:fixed;left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));z-index:4;padding:0 12px;flex-direction:column;align-items:center;gap:8px}
+body.ar #arui{display:flex}body.ar .bottom,body.ar .panel,body.ar .tools,body.ar .title p{display:none}body.ar .title h1{color:#fff;text-shadow:0 1px 4px #000}
+.armsg{background:rgba(20,18,16,.72);color:#fff;padding:9px 14px;border-radius:14px;font-size:14px;max-width:min(560px,100%);text-align:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}.armsg b{color:#ffe066}
+.arrow2{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+.arsz{display:flex;align-items:center;gap:6px;color:#fff;background:rgba(20,18,16,.6);border-radius:999px;padding:0 12px;min-height:40px;font-size:13px}.arsz input{width:110px;accent-color:#8f8aff}
+.dlg{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:rgba(0,0,0,.45);padding:16px}.dlg[hidden]{display:none}
+.dlg>div{background:var(--bg);color:var(--ink);border-radius:18px;padding:20px 22px;max-width:420px;width:100%}.dlg h2{margin:0 0 8px;font:400 22px "DotGothic16",system-ui,sans-serif}.dlg a{color:var(--acc);word-break:break-all}
 @media(max-width:600px){.title p{display:none}.chip{padding:0 12px}.seg button{font-size:12px;letter-spacing:-.04em}.hint{font-size:13px}}
 </style>
 </head>
 <body>
+<video id="arv" playsinline muted autoplay hidden></video>
 <canvas id="c" tabindex="0" aria-label="3Dのレトロパソコン。マウスのモデルはドラッグで動かせる。ドラッグで回転、ピンチやホイールで拡大縮小"></canvas>
 <div class="top">
   <div class="title"><h1>KAIRO PRO 233</h1><p>1997年ごろのベージュPC・3Dモデル</p></div>
   <div class="tools">
     <button class="chip" id="snd" aria-pressed="true">音あり</button>
     <button class="chip" id="mv" aria-pressed="false" aria-controls="panel">動かす</button>
+    <button class="chip" id="arBtn">AR</button>
   </div>
 </div>
 <div class="panel" id="panel" role="region" aria-label="可動部">
@@ -76,6 +89,10 @@ button{font:inherit;color:inherit}
     <button role="tab" data-v="desk" aria-selected="false">デスク</button>
   </div>
 </div>
+<canvas id="arhand" aria-hidden="true"></canvas>
+<div id="arui"><div class="armsg" id="arMsg"></div><div class="arrow2"><label class="arsz">大きさ<input type="range" id="arSize" min="0" max="100" value="45"></label><button class="chip acc" id="arOk">OK ここに置く</button><button class="chip" id="arRe" hidden>置き直す</button><button class="chip" id="arExit">AR終了</button></div></div>
+<div class="dlg" id="ardlg" hidden role="dialog" aria-modal="true" aria-labelledby="ardlgH"><div><h2 id="ardlgH">ARモード</h2><p id="ardlgT"></p><p id="ardlgL"><a href="https://raybbb101.github.io/Movable/web/#ar" target="_blank" rel="noopener">raybbb101.github.io/Movable/web/#ar</a></p><button class="chip" id="ardlgX">閉じる</button></div></div>
+<div class="dlg" id="arIntro" hidden><div><h2>ARモード</h2><p>カメラで机を映して、その上にPCを置けます。指でボタンやキーを押したり、手を握ってマウスを動かしたりできます。</p><button class="chip acc" id="arStart">ARをはじめる</button></div></div>
 <div id="load"><div>KAIRO PRO 233<br><small id="lt">3Dモデルを読み込み中 0%</small><div id="bar"><i></i></div></div></div>
 
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/"}}</script>
@@ -88,11 +105,11 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 const $=id=>document.getElementById(id);
 const canvas=$('c');
 let renderer;
-try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})}catch(e){$('lt').textContent='このブラウザでは3D表示が使えません';throw e}
+try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'})}catch(e){$('lt').textContent='このブラウザでは3D表示が使えません';throw e}
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=0.92;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-const scene=new THREE.Scene();
+const scene=new THREE.Scene();const world=new THREE.Group();scene.add(world);
 const pm=new THREE.PMREMGenerator(renderer);
 scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;scene.environmentIntensity=0.55;
 const camera=new THREE.PerspectiveCamera(32,1,0.02,30);
@@ -111,7 +128,7 @@ const sun=new THREE.DirectionalLight(0xfffaf2,2.1);sun.position.set(1.4,2.4,1.9)
 sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-.9,right:.9,top:.9,bottom:-.9,near:.5,far:6});
 sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.012;sun.shadow.radius=4;scene.add(sun);
 const rim=new THREE.DirectionalLight(0xe8efff,0.7);rim.position.set(-1.8,1.2,-1.6);scene.add(rim);
-const floor=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.ShadowMaterial({opacity:.26}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.ShadowMaterial({opacity:.26}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;world.add(floor);
 const glow=new THREE.PointLight(0x9fdad6,0,0.7,2);scene.add(glow);
 
 /* ---------- screen canvas ---------- */
@@ -153,8 +170,8 @@ Promise.all(files.map(load)).then(init).catch(e=>{$('lt').textContent='読み込
 const PRESS={PowerButton:[0,0,-.0032],ResetButton:[0,0,-.0022],CD_Eject:[0,0,-.0022],FDD_Eject:[0,0,-.0022],Mon_Power:[0,0,-.0028]};
 function init([tower,monitor,keyboard,cables,mouse]){
   const map={Tower:tower,Monitor:monitor,Keyboard:keyboard,Mouse:mouse};
-  for(const k in map){const g0=map[k];g0.position.copy(toThree(POS[k]));scene.add(g0);groups[k]=g0}
-  groups.Cables=cables;scene.add(cables);
+  for(const k in map){const g0=map[k];g0.position.copy(toThree(POS[k]));world.add(g0);groups[k]=g0}
+  groups.Cables=cables;world.add(cables);
   scene.traverse(o=>{if(o.name)objs[o.name]=objs[o.name]||o;if(o.isMesh){o.castShadow=true;o.receiveShadow=true;const m=o.material;if(m&&m.isMeshStandardMaterial){m.envMapIntensity=1;if(/Beige|Keycaps|Cable/.test(m.name)){m.roughness=Math.max(m.roughness,.5)}}}});
   floor.receiveShadow=true;
   for(const n of Object.keys(objs)){const o=objs[n];if(PRESS[n])o.userData.press=new THREE.Vector3(...PRESS[n]);else if(/^Key_/.test(n))o.userData.press=new THREE.Vector3(0,-.0036,0);else if(/^Mon_Btn_\d$/.test(n))o.userData.press=new THREE.Vector3(0,0,-.0022);if(/^Mouse_Btn[LR]$/.test(n))o.userData.press=new THREE.Vector3(0,-.0012,0);if(o.userData.press)o.userData.rest=o.position.clone()}
@@ -227,13 +244,13 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.metaKey||e.ctrlK
 const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let down=null,mdrag=null;
 const ACT=/^(PowerButton|ResetButton|CD_Eject|CD_Tray|FDD_Eject|Mon_Power|Mon_Btn_\d|Key_.+|Screen)$/;
 const MR={x:.09,z:.07};const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));const plane=new THREE.Plane(new THREE.Vector3(0,1,0),-0.003);
-function setRay(e){const r=canvas.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera)}
+function setRay(e){const r=canvas.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,activeCam())}
 function hitAll(e){setRay(e);const vis=Object.values(groups).filter(x=>x.visible);return ray.intersectObjects(vis,true).find(h=>h.object.visible)||null}
 function under(o,n){while(o){if(o.name===n)return o;o=o.parent}return null}
 function pick(e){const hit=hitAll(e);if(!hit)return null;let o=hit.object;while(o&&!ACT.test(o.name))o=o.parent;return o?{o,hit}:null}
 function mouseToCursor(){const p=objs.Mouse.position;setCursor((p.x/MR.x*.5+.5)*SW,(p.z/MR.z*.5+.5)*SH)}
 function cursorToMouse(){const p=objs.Mouse.position;p.x=(S.cx/SW-.5)*2*MR.x;p.z=(S.cy/SH-.5)*2*MR.z;cableDirty=true}
-function planeLocal(){const p=new THREE.Vector3();if(!ray.ray.intersectPlane(plane,p))return null;return groups.Mouse.worldToLocal(p)}
+function planeLocal(){const p=new THREE.Vector3();plane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0,1,0),groups.Mouse.localToWorld(new THREE.Vector3(0,.003,0)));if(!ray.ray.intersectPlane(plane,p))return null;return groups.Mouse.worldToLocal(p)}
 function mouseClick(right){const b=objs[right?'Mouse_BtnR':'Mouse_BtnL'];if(b)pressAnim(b);noise(.02,.35,'highpass',4200);tone(2200,.015,'square',.03);if(S.on)osClick(S.cx,S.cy,right)}
 canvas.addEventListener('pointerdown',e=>{audio();down={x:e.clientX,y:e.clientY,t:performance.now()};const h=hitAll(e);
   if(h&&under(h.object,'MouseSet')){controls.enabled=false;const l=planeLocal();const onMouse=!!under(h.object,'Mouse');mdrag={off:onMouse&&l?l.sub(objs.Mouse.position):new THREE.Vector3(),onMouse,btn:under(h.object,'Mouse_BtnL')?'L':under(h.object,'Mouse_BtnR')?'R':null,moved:false};try{canvas.setPointerCapture(e.pointerId)}catch(_){}}},{capture:true});
@@ -254,8 +271,8 @@ function act(o,hit){const n=o.name;audio();
   else if(n==='Screen'&&hit&&hit.uv&&S.on){setCursor(hit.uv.x*SW,hit.uv.y*SH);cursorToMouse();mouseClick(false)}}
 let mcable=null,cableMat=null,cableDirty=true;
 const MA=[[0.45,-0.26,0.003],[0.36,0.0,0.003],[0.33,0.30,0.003],[0.0,0.40,0.003],[-0.28,0.37,0.02],[-0.37,0.3345,0.236],[-0.37,0.2845,0.276]].map(a=>new THREE.Vector3(a[0],a[2],-a[1]));
-function rebuildCable(){const m=objs.Mouse;if(!m||!cableMat)return;cableDirty=false;m.updateMatrixWorld(true);const P=[[0,.012,-.064],[0,.007,-.09],[0,.0005,-.118]].map(v=>m.localToWorld(new THREE.Vector3(...v)));
-  const geo=new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...P,...MA],false,'catmullrom',.4),200,.0022,8);if(!mcable){mcable=new THREE.Mesh(geo,cableMat);mcable.castShadow=true;scene.add(mcable)}else{mcable.geometry.dispose();mcable.geometry=geo}}
+function rebuildCable(){const m=objs.Mouse;if(!m||!cableMat)return;cableDirty=false;m.updateMatrixWorld(true);const P=[[0,.012,-.064],[0,.007,-.09],[0,.0005,-.118]].map(v=>world.worldToLocal(m.localToWorld(new THREE.Vector3(...v))));world.updateMatrixWorld(true);
+  const geo=new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...P,...MA],false,'catmullrom',.4),200,.0022,8);if(!mcable){mcable=new THREE.Mesh(geo,cableMat);mcable.castShadow=true;world.add(mcable)}else{mcable.geometry.dispose();mcable.geometry=geo}}
 
 function updateHint(){const h=$('hint');let t;
   if(view==='mouse'&&!(S.on&&S.phase==='desktop'))t='<b>マウスをドラッグ</b>するとパッドの上を動きます。ボタンもタップで押せます';
@@ -395,14 +412,107 @@ function drawScreen(now){
   const warm=Math.min(1,Math.max(.25,(t-1.1)/3.5));const flick=.97+Math.random()*.03+(t<4&&Math.random()<.06?-.12:0);
   screenMat.emissiveIntensity=inten*warm*flick*S.bright;glowCol.set(col);glow.color.copy(glowCol);glow.intensity=.16*screenMat.emissiveIntensity}
 
+/* ---------- AR mode ---------- */
+const PAGES_URL='https://raybbb101.github.io/Movable/web/';
+const AR={on:false,phase:'',stream:null,H:.4,scale:.35,cam:new THREE.PerspectiveCamera(60,1,.01,30),ori:null,alpha0:null,lm:null,lmLoading:false,lastVT:-1,hs:{},reticle:null,pinch:null,hpinch:null,hl:{}};
+const arv=$('arv'),hc=$('arhand'),hg=hc.getContext('2d');
+const activeCam=()=>AR.on?AR.cam:camera;
+const _zee=new THREE.Vector3(0,0,1),_eu=new THREE.Euler(),_q0=new THREE.Quaternion(),_q1=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5));
+function onOri(e){if(e.alpha==null&&e.beta==null)return;AR.ori={a:e.alpha||0,b:e.beta||0,g:e.gamma||0}}
+function camOrient(){const q=AR.cam.quaternion;if(!AR.ori){q.setFromEuler(new THREE.Euler(-.62,0,0,'YXZ'));return}
+  if(AR.alpha0===null)AR.alpha0=AR.ori.a;const d=THREE.MathUtils.degToRad;const o=d((screen.orientation&&screen.orientation.angle)||window.orientation||0);
+  _eu.set(d(AR.ori.b),d(AR.ori.a-AR.alpha0),-d(AR.ori.g),'YXZ');q.setFromEuler(_eu);q.multiply(_q1);q.multiply(_q0.setFromAxisAngle(_zee,-o))}
+function arMsg(t){$('arMsg').innerHTML=t}
+function arDialog(err){const d=$('ardlg');const onPages=location.hostname.endsWith('github.io');
+  $('ardlgT').innerHTML=onPages?'カメラを使えませんでした。ブラウザの設定でカメラを許可して、もう一度試してね。'+(err?'<br><small>'+String(err.name||err).replace(/[<>&]/g,'')+'</small>':''):'このプレビューの中ではカメラが使えないので、ARは別のページで開いてね。スマホで下のリンクを開いて「ARをはじめる」を押してください。';
+  $('ardlgL').hidden=onPages;d.hidden=false}
+$('ardlgX').onclick=()=>{$('ardlg').hidden=true};
+async function enterAR(){audio();
+  if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){arDialog();return}
+  let perm=null;try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function')perm=DeviceOrientationEvent.requestPermission()}catch(e){}
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false})}catch(e){arDialog(e);return}
+  try{if(perm)await perm}catch(e){}
+  AR.stream=stream;arv.srcObject=stream;arv.hidden=false;try{await arv.play()}catch(e){}
+  addEventListener('deviceorientation',onOri);AR.alpha0=null;AR.ori=null;
+  AR.on=true;AR.phase='place';document.body.classList.add('ar');controls.enabled=false;controls.autoRotate=false;
+  scene.background=null;scene.fog=null;renderer.setClearColor(0x000000,0);floor.material.opacity=.38;
+  if(!AR.reticle){AR.reticle=new THREE.Mesh(new THREE.RingGeometry(.05,.062,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85,depthTest:false}));AR.reticle.renderOrder=9;scene.add(AR.reticle)}
+  AR.reticle.visible=true;$('arSize').value=Math.round(Math.log(AR.scale/.1)/Math.log(15)*100);resize();
+  arMsg('机に向けて、置きたい場所に輪を合わせてね。<b>ピンチ</b>（画面でも、カメラの前で両手の人差し指でも）で大きさを変えて<b>OK</b>');
+  $('arOk').hidden=false;$('arRe').hidden=true;
+  if(!AR.lm&&!AR.lmLoading){AR.lmLoading=true;loadHands().then(()=>{AR.lmLoading=false}).catch(e=>{AR.lmLoading=false;console.error(e);arMsg('指の検出を読み込めませんでした。画面のタップで操作できます')})}}
+async function loadHands(){const v=await import('./lib/mediapipe/vision_bundle.mjs');const fs=await v.FilesetResolver.forVisionTasks(new URL('./lib/mediapipe/wasm',location.href).href);
+  const opt=d=>({baseOptions:{modelAssetPath:new URL('./lib/mediapipe/hand_landmarker.task',location.href).href,delegate:d},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.55,minHandPresenceConfidence:.5,minTrackingConfidence:.5});
+  try{AR.lm=await v.HandLandmarker.createFromOptions(fs,opt('GPU'))}catch(e){AR.lm=await v.HandLandmarker.createFromOptions(fs,opt('CPU'))}}
+function exitAR(){AR.on=false;document.body.classList.remove('ar');if(AR.stream)AR.stream.getTracks().forEach(t=>t.stop());AR.stream=null;arv.srcObject=null;arv.hidden=true;removeEventListener('deviceorientation',onOri);
+  world.position.set(0,0,0);world.scale.setScalar(1);world.rotation.set(0,0,0);if(AR.reticle)AR.reticle.visible=false;for(const k in AR.hl)AR.hl[k].visible=false;
+  hg.clearRect(0,0,hc.width,hc.height);floor.material.opacity=.26;sun.position.set(1.4,2.4,1.9);sun.target.position.set(0,0,0);sun.target.updateMatrixWorld();Object.assign(sun.shadow.camera,{left:-.9,right:.9,top:.9,bottom:-.9});sun.shadow.camera.updateProjectionMatrix();controls.enabled=true;themeBg();resize();setView(view,true)}
+$('arBtn').onclick=enterAR;$('arExit').onclick=exitAR;$('arStart').onclick=()=>{$('arIntro').hidden=true;enterAR()};
+$('arOk').onclick=()=>{AR.phase='locked';AR.reticle.visible=false;$('arOk').hidden=true;$('arRe').hidden=false;sClick();
+  arMsg('指先をボタンやキーに重ねて<b>曲げて→伸ばす</b>と押せるよ。マウスは<b>握る形</b>で動かして、人差し指で左クリック・中指で右クリック')};
+$('arRe').onclick=()=>{AR.phase='place';AR.reticle.visible=true;$('arOk').hidden=false;$('arRe').hidden=true;arMsg('置きたい場所に輪を合わせて、大きさを決めて<b>OK</b>')};
+$('arSize').oninput=e=>{AR.scale=.1*Math.pow(15,e.target.value/100)};
+function setScale(s){AR.scale=Math.max(.08,Math.min(1.5,s));$('arSize').value=Math.round(Math.log(AR.scale/.1)/Math.log(15)*100)}
+canvas.addEventListener('touchstart',e=>{if(AR.on&&AR.phase==='place'&&e.touches.length===2){const[a,b]=e.touches;AR.pinch={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),s:AR.scale}}},{passive:true});
+canvas.addEventListener('touchmove',e=>{if(AR.pinch&&e.touches.length===2){const[a,b]=e.touches;setScale(AR.pinch.s*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/AR.pinch.d)}},{passive:true});
+canvas.addEventListener('touchend',e=>{if(e.touches.length<2)AR.pinch=null},{passive:true});
+canvas.addEventListener('wheel',e=>{if(AR.on&&AR.phase==='place'){setScale(AR.scale*Math.exp(-e.deltaY*.001));e.preventDefault()}},{passive:false});
+const _rc=new THREE.Raycaster(),_v2=new THREE.Vector2(),_floor=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+function placeWorld(){_rc.setFromCamera(_v2.set(0,0),AR.cam);const p=new THREE.Vector3();if(!_rc.ray.intersectPlane(_floor,p)||p.distanceTo(AR.cam.position)>3){const f=new THREE.Vector3(0,0,-1).applyQuaternion(AR.cam.quaternion);f.y=0;f.normalize();p.copy(AR.cam.position).addScaledVector(f,.7).setY(0)}
+  AR.reticle.position.copy(p).setY(.001);AR.reticle.scale.setScalar(Math.max(.6,AR.scale*3));
+  const V=VIEWS[view]||VIEWS.set;const box=new THREE.Box3();world.position.set(0,0,0);world.scale.setScalar(1);world.rotation.set(0,0,0);world.updateMatrixWorld(true);(V.frame||V.show).forEach(k=>groups[k]&&groups[k].visible&&box.expandByObject(groups[k]));
+  const c=box.isEmpty()?new THREE.Vector3():box.getCenter(new THREE.Vector3());const yaw=Math.atan2(AR.cam.position.x-p.x,AR.cam.position.z-p.z);
+  world.rotation.y=yaw;world.scale.setScalar(AR.scale);const off=new THREE.Vector3(c.x,0,c.z).multiplyScalar(AR.scale).applyAxisAngle(new THREE.Vector3(0,1,0),yaw);world.position.copy(p).sub(off)}
+/* hands */
+function vidToScreen(l){const vw=arv.videoWidth||1280,vh=arv.videoHeight||720,W=innerWidth,H=innerHeight;const s=Math.max(W/vw,H/vh);return{x:l.x*vw*s-(vw*s-W)/2,y:l.y*vh*s-(vh*s-H)/2}}
+function fcurl(L,a,b,c,d){const vw=arv.videoWidth||1,vh=arv.videoHeight||1;const v=(i,j)=>new THREE.Vector3((L[j].x-L[i].x)*vw,(L[j].y-L[i].y)*vh,(L[j].z-L[i].z)*vw);return(v(a,b).angleTo(v(b,c))+v(b,c).angleTo(v(c,d)))*57.3}
+function screenHit(x,y){const r=canvas.getBoundingClientRect();ptr.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);ray.setFromCamera(ptr,AR.cam);const vis=Object.values(groups).filter(g0=>g0.visible);return ray.intersectObjects(vis,true).find(h=>h.object.visible)||null}
+function arTarget(x,y){const h=screenHit(x,y);if(!h)return null;let o=h.object;const mb=under(o,'Mouse_BtnL')||under(o,'Mouse_BtnR');if(mb)return{o:mb,hit:h};while(o&&!ACT.test(o.name))o=o.parent;return o?{o,hit:h}:null}
+function holdDown(o,on){if(!o||!o.userData.press)return;o.position.copy(o.userData.rest);if(on)o.position.add(o.userData.press)}
+function fire(t){if(/^Mouse_Btn/.test(t.o.name)){mouseClick(t.o.name.endsWith('R'))}else{act(t.o,t.hit)}}
+function highlight(k,o,col){let h=AR.hl[k];if(!o){if(h)h.visible=false;return}if(!h){h=AR.hl[k]=new THREE.BoxHelper(o,col);h.material.depthTest=false;h.renderOrder=10;scene.add(h)}h.setFromObject(o);h.material.color.set(col);h.visible=true}
+function handFrame(now){if(!AR.lm||arv.readyState<2||arv.currentTime===AR.lastVT)return;AR.lastVT=arv.currentTime;let res;try{res=AR.lm.detectForVideo(arv,now)}catch(e){return}
+  const dpr=Math.min(devicePixelRatio,2);hg.setTransform(dpr,0,0,dpr,0,0);hg.clearRect(0,0,innerWidth,innerHeight);
+  const seen={};const tips=[];
+  (res.landmarks||[]).forEach((L,i)=>{const lab=(res.handedness&&res.handedness[i]&&res.handedness[i][0]&&res.handedness[i][0].categoryName)||('h'+i);seen[lab]=1;const S0=AR.hs[lab]||(AR.hs[lab]={pressed:null,hover:null,hoverT:0,grip:false,eng:null,bi:null,bm:null,pl:false,pr:false,lost:0});
+    const P=L.map(vidToScreen);const ci=fcurl(L,5,6,7,8),cm=fcurl(L,9,10,11,12),cr=fcurl(L,13,14,15,16),cp=fcurl(L,17,18,19,20);
+    // skeleton
+    hg.strokeStyle='rgba(255,255,255,.55)';hg.lineWidth=2;[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[0,17]].forEach(ch=>{hg.beginPath();ch.forEach((j,k)=>k?hg.lineTo(P[j].x,P[j].y):hg.moveTo(P[j].x,P[j].y));hg.stroke()});
+    const grip=cr>75&&cp>70&&cm>55;
+    if(AR.phase==='place'){if(ci<45)tips.push(P[8]);dot(P[8],'#fff',10);return}
+    if(grip){S0.lost=0;if(S0.pressed){holdDown(S0.pressed.o,false);S0.pressed=null}highlight(lab,null);
+      const pm={x:(P[0].x+P[5].x+P[9].x+P[13].x+P[17].x)/5,y:(P[0].y+P[5].y+P[9].y+P[13].y+P[17].y)/5};
+      const r=canvas.getBoundingClientRect();ptr.set((pm.x-r.left)/r.width*2-1,-(pm.y-r.top)/r.height*2+1);ray.setFromCamera(ptr,AR.cam);const l=groups.Mouse&&groups.Mouse.visible?planeLocal():null;
+      if(!S0.eng&&l&&Math.abs(l.x)<.13&&Math.abs(l.z)<.11){S0.eng={off:objs.Mouse.position.clone().sub(l)};S0.bi=ci;S0.bm=cm;sClick()}
+      if(S0.eng&&l){const m=objs.Mouse.position;m.x=clamp(l.x+S0.eng.off.x,-MR.x,MR.x);m.z=clamp(l.z+S0.eng.off.z,-MR.z,MR.z);cableDirty=true;mouseToCursor();
+        if(!S0.pl&&!S0.pr){S0.bi+=(ci-S0.bi)*.08;S0.bm+=(cm-S0.bm)*.08}
+        if(!S0.pl&&ci>S0.bi+26){S0.pl=true;holdDown(objs.Mouse_BtnL,true)}else if(S0.pl&&ci<S0.bi+13){S0.pl=false;holdDown(objs.Mouse_BtnL,false);mouseClick(false)}
+        if(!S0.pr&&!S0.pl&&cm>S0.bm+26){S0.pr=true;holdDown(objs.Mouse_BtnR,true)}else if(S0.pr&&cm<S0.bm+13){S0.pr=false;holdDown(objs.Mouse_BtnR,false);mouseClick(true)}
+        dot(pm,S0.pl||S0.pr?'#ff8a3d':'#8f8aff',16);hg.fillStyle='#fff';hg.font='600 13px system-ui';hg.fillText('マウス',pm.x+18,pm.y+4)}else dot(pm,'rgba(255,255,255,.7)',12);
+      return}
+    if(S0.eng){if(++S0.lost>8){S0.eng=null;if(S0.pl){S0.pl=false;holdDown(objs.Mouse_BtnL,false)}if(S0.pr){S0.pr=false;holdDown(objs.Mouse_BtnR,false)}}}
+    // pointing: hover with a straight finger, press on bend, fire on release
+    const tip=P[8];
+    if(!S0.pressed){if(ci<38){const t=arTarget(tip.x,tip.y);if(t){if(!S0.hover||S0.hover.o!==t.o)S0.hoverT=now;S0.hover=t}else S0.hover=null}
+      if(S0.hover&&ci>62&&now-S0.hoverT>120){S0.pressed=S0.hover;holdDown(S0.pressed.o,true);tone(320,.03,'sine',.05)}}
+    else if(ci<40){const t=S0.pressed;S0.pressed=null;holdDown(t.o,false);fire(t)}
+    const tgt=S0.pressed||S0.hover;highlight(lab,tgt&&tgt.o,S0.pressed?'#ff7a2f':'#ffe066');dot(tip,S0.pressed?'#ff7a2f':tgt?'#ffe066':'#ffffff',S0.pressed?9:12)});
+  for(const k in AR.hs)if(!seen[k]){const S0=AR.hs[k];if(S0.pressed){holdDown(S0.pressed.o,false);S0.pressed=null}if(S0.pl)holdDown(objs.Mouse_BtnL,false);if(S0.pr)holdDown(objs.Mouse_BtnR,false);delete AR.hs[k];highlight(k,null)}
+  if(AR.phase==='place'){if(tips.length===2){const d=Math.hypot(tips[0].x-tips[1].x,tips[0].y-tips[1].y);if(!AR.hpinch)AR.hpinch={d,s:AR.scale};else setScale(AR.hpinch.s*d/AR.hpinch.d);hg.strokeStyle='#ffe066';hg.lineWidth=3;hg.beginPath();hg.moveTo(tips[0].x,tips[0].y);hg.lineTo(tips[1].x,tips[1].y);hg.stroke()}else AR.hpinch=null}}
+function dot(p,c,r){hg.beginPath();hg.arc(p.x,p.y,r,0,7);hg.lineWidth=3;hg.strokeStyle=c;hg.stroke();hg.beginPath();hg.arc(p.x,p.y,3,0,7);hg.fillStyle=c;hg.fill()}
+function arUpdate(now){camOrient();AR.cam.position.set(0,AR.H,0);AR.cam.updateMatrixWorld(true);if(AR.phase==='place')placeWorld();
+  const s=Math.max(1,world.scale.x);Object.assign(sun.shadow.camera,{left:-.9*s,right:.9*s,top:.9*s,bottom:-.9*s});sun.position.copy(world.position).add(new THREE.Vector3(1.4,2.4,1.9));sun.target.position.copy(world.position);sun.target.updateMatrixWorld();sun.shadow.camera.updateProjectionMatrix();
+  handFrame(now)}
+if(location.hash==='#ar')$('arIntro').hidden=false;
+
 /* ---------- loop ---------- */
 const clock=new THREE.Clock();
-function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?44:32;camera.updateProjectionMatrix()}
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?44:32;camera.updateProjectionMatrix();AR.cam.aspect=w/h;AR.cam.fov=w<h?62:42;AR.cam.updateProjectionMatrix();const dpr=Math.min(devicePixelRatio,2);hc.width=w*dpr;hc.height=h*dpr}
 addEventListener('resize',resize);resize();
 const tmpV=new THREE.Vector3();
 renderer.setAnimationLoop(()=>{const dt=Math.min(.05,clock.getDelta());const now=performance.now();
   if(camAnim){camAnim.t=Math.min(1,camAnim.t+dt/.8);const e=1-Math.pow(1-camAnim.t,3);camera.position.lerpVectors(camAnim.fp,camAnim.tp,e);controls.target.lerpVectors(camAnim.ft,camAnim.tt,e);if(camAnim.t>=1)camAnim=null}
-  controls.update();
+  if(AR.on)arUpdate(now);else controls.update();
   for(let i=tweens.length-1;i>=0;i--){const tw=tweens[i];tw.t+=dt/.16;const k=tw.t<.5?tw.t*2:Math.max(0,2-tw.t*2);tw.o.position.copy(tw.o.userData.rest).addScaledVector(tw.o.userData.press,k);if(tw.t>=1){tw.o.position.copy(tw.o.userData.rest);tweens.splice(i,1)}}
   if(objs.CD_Tray){cdOpen+=(cdTarget-cdOpen)*Math.min(1,dt*3.2);if(Math.abs(cdTarget-cdOpen)<.001)cdOpen=cdTarget;const tr=objs.CD_Tray;tr.userData.rest0=tr.userData.rest0||tr.position.clone();tr.position.copy(tr.userData.rest0).add(tmpV.set(0,0,.118*cdOpen));$('cd').value=Math.round(cdTarget*100);$('cdv').textContent=cdOpen>.98?'開':cdOpen<.02?'閉':'…'}
   if(powerRing){const p=.5+.5*Math.sin(now/260);powerRing.material.opacity=.25+.6*p;powerRing.scale.setScalar(1+.12*p)}
@@ -415,8 +525,8 @@ renderer.setAnimationLoop(()=>{const dt=Math.min(.05,clock.getDelta());const now
     if(now-lastDraw>33||(!S.on&&now-S.offT<600)){lastDraw=now;drawScreen(now)}
     const sw=objs.Screen;sw.getWorldPosition(tmpV);const fw=new THREE.Vector3(0,0,1).applyQuaternion(sw.getWorldQuaternion(new THREE.Quaternion()));glow.position.copy(tmpV).addScaledVector(fw,.22);glow.visible=groups.Monitor.visible}
   if(cableDirty)rebuildCable();if(mcable)mcable.visible=!!groups.Mouse&&groups.Mouse.visible;
-  renderer.render(scene,camera)});
-window.__kairo={act:n=>act(objs[n]),S,OS,setView,camera,controls,objs,osClick,setCursor,cursorToMouse,mouseClick};
+  renderer.render(scene,activeCam())});
+window.__kairo={AR,world,enterAR,act:n=>act(objs[n]),S,OS,setView,camera,controls,objs,osClick,setCursor,cursorToMouse,mouseClick};
 document.fonts&&Promise.all([document.fonts.load('20px "DotGothic16"','あいうアイウ漢字ようこそ'),document.fonts.load('28px "VT323"','KAIRO')]).catch(()=>{});
 }
 </script>

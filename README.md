@@ -11,7 +11,7 @@
 |---|---|
 | `blender/` | `retro_pc_tower.blend`・`retro_pc_monitor.blend`・`retro_pc_keyboard.blend`・`retro_pc_mouse.blend`・`retro_pc_set.blend`（全部入り＋ケーブル）。どれもタイムライン（1〜120フレーム）に動きのアニメーション入り |
 | `blender/scripts/` | モデルを生成する Python スクリプト（`bpy` 5.2）。`python build.py` で .blend と GLB を作り直せます |
-| `web/` | three.js の3Dビューア（`index.html`）。GLB と、アーティファクト用に base64 化した `*.glb.txt` |
+| `web/` | three.js の3Dビューア（`index.html`、ARモード入り）。GLB と、アーティファクト用に base64 化した `*.glb.txt` |
 | `previews/` | Cycles でレンダリングしたプレビュー画像 |
 
 ## ビューアでできること
@@ -21,6 +21,19 @@
 - キーを押すとログインしてホーム画面。メモ、おえかき、ミニゲームなど
 - マウスをドラッグしてカーソル操作、左右ボタンでクリック
 - CDトレイ、モニターの首振り・チルト、キーボードの脚が動く
+
+## ARモード（スマホ）
+
+GitHub Pages 版で開きます：`https://raybbb101.github.io/Movable/web/#ar`（Pages を有効にしたあと）
+
+1. 「ARをはじめる」→ カメラとモーションセンサーを許可
+2. 机に向けて、輪の位置にPCを置く。画面のピンチ、カメラの前で両手の人差し指を広げる／狭める、またはスライダーで大きさを決めて **OK**
+3. 指先をボタンやキーに重ねるとハイライト。**指を曲げて→伸ばす**（離したとき）に押したことになる
+4. 手を**握る形**でマウスに重ねるとマウスをつかめる。そのまま動かすとカーソルが動き、人差し指を曲げ伸ばしで左クリック、中指で右クリック
+
+指の検出は [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker)（Apache-2.0、`web/lib/mediapipe/` に同梱）。
+iPhone の Safari は WebXR に対応していないため、床や机の認識はしていません。スマホの傾きセンサーで向きだけを追う「簡易AR」なので、歩き回ると少しずれます。
+アーティファクト版（claude.ai）の中ではカメラが使えないため、AR ボタンはこのページへの案内になります。
 
 ## ローカルで開く
 
