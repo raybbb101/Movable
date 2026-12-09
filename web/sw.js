@@ -1,11 +1,11 @@
 // KAIRO PRO 233 service worker: offline cache for the viewer, models and AR files
-const VERSION = 'kairo-v2';
+const VERSION = 'kairo-v3';
 const CORE = [
   './', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png',
   './lib/three.module.min.js', './lib/jsm/loaders/GLTFLoader.js', './lib/jsm/utils/BufferGeometryUtils.js',
   './lib/jsm/controls/OrbitControls.js', './lib/jsm/environments/RoomEnvironment.js',
-  './tower.glb.txt', './monitor.glb.txt', './keyboard.glb.txt', './mouse.glb.txt', './cables.glb.txt'
+  './tower.glb', './monitor.glb', './keyboard.glb', './mouse.glb', './cables.glb'
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

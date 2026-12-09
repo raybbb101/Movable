@@ -45,6 +45,7 @@ button{font:inherit;color:inherit}
 .panel label{display:block;font-size:13px;color:var(--soft);margin:10px 0 0}
 .panel label span{float:right;color:var(--ink);font-variant-numeric:tabular-nums}
 .panel input[type=range]{width:100%;height:32px;accent-color:var(--acc)}
+.panel select{display:block;width:100%;min-height:40px;margin-top:4px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 8px}
 .panel .row{display:flex;gap:8px;margin:8px 0 6px;flex-wrap:wrap}
 #load{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);transition:opacity .5s;z-index:5}
 #load div{text-align:center;font-family:"DotGothic16",system-ui,sans-serif}
@@ -91,6 +92,7 @@ body.ar #arui{display:flex}body.ar .bottom,body.ar .panel,body.ar .tools,body.ar
   <label>モニターのチルト <span id="tlv">0°</span><input type="range" id="tilt" min="-5" max="15" value="0"></label>
   <label>CDトレイ <span id="cdv">閉</span><input type="range" id="cd" min="0" max="100" value="0"></label>
   <label>キーボードの脚 <span id="ftv">収納</span><input type="range" id="feet" min="0" max="100" value="0"></label>
+  <label>画質<select id="qual"><option value="auto">自動</option><option value="2">高</option><option value="1">中</option><option value="0">低（軽い）</option></select></label>
   <div class="row"><button class="chip" id="rot" aria-pressed="false">自動回転</button><button class="chip" id="home">視点リセット</button></div>
 </div>
 <div class="bottom">
@@ -117,31 +119,37 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 {
 const $=id=>document.getElementById(id);
 const canvas=$('c');
 let renderer;
 try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'})}catch(e){$('lt').textContent='このブラウザでは3D表示が使えません';throw e}
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+let need=true,shadowNeed=true;const kick=()=>{need=true},kickS=()=>{need=true;shadowNeed=true};
+const COARSE=matchMedia('(pointer: coarse)').matches;
+const Q={mode:'auto',level:COARSE?1:2};try{const v=localStorage.getItem('kairo-quality');if(v)Q.mode=v}catch(e){}
+if(Q.mode!=='auto')Q.level=+Q.mode;
+const QPR=[1,1.5,2],QSH=[1024,1024,2048];
+renderer.setPixelRatio(Math.min(devicePixelRatio,QPR[Q.level]));
 renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=0.92;
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
 const scene=new THREE.Scene();const world=new THREE.Group();scene.add(world);
 const pm=new THREE.PMREMGenerator(renderer);
 scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;scene.environmentIntensity=0.55;
 const camera=new THREE.PerspectiveCamera(32,1,0.02,30);
 camera.position.set(0.9,0.7,1.6);
 const controls=new OrbitControls(camera,canvas);
-controls.enableDamping=true;controls.dampingFactor=0.08;controls.minDistance=0.18;controls.maxDistance=4.5;
+controls.addEventListener('change',()=>{need=true});controls.enableDamping=true;controls.dampingFactor=0.08;controls.minDistance=0.18;controls.maxDistance=4.5;
 controls.maxPolarAngle=Math.PI*0.9;controls.zoomToCursor=false;controls.autoRotateSpeed=1.2;
 
 const probe=document.createElement('i');probe.style.cssText='position:absolute;width:0;height:0;background:var(--bg)';document.body.appendChild(probe);
-function themeBg(){const m=getComputedStyle(probe).backgroundColor.match(/\d+(\.\d+)?/g);const c=m?new THREE.Color(m[0]/255,m[1]/255,m[2]/255).convertSRGBToLinear():new THREE.Color('#e6dfd0');scene.background=c;scene.fog=new THREE.Fog(scene.background,5,14)}
+function themeBg(){need=true;const m=getComputedStyle(probe).backgroundColor.match(/\d+(\.\d+)?/g);const c=m?new THREE.Color(m[0]/255,m[1]/255,m[2]/255).convertSRGBToLinear():new THREE.Color('#e6dfd0');scene.background=c;scene.fog=new THREE.Fog(scene.background,5,14)}
 themeBg();new MutationObserver(themeBg).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',themeBg);
 
 const hemi=new THREE.HemisphereLight(0xffffff,0x8d887e,0.5);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfffaf2,2.1);sun.position.set(1.4,2.4,1.9);sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-.9,right:.9,top:.9,bottom:-.9,near:.5,far:6});
+sun.shadow.mapSize.set(QSH[Q.level],QSH[Q.level]);Object.assign(sun.shadow.camera,{left:-.9,right:.9,top:.9,bottom:-.9,near:.5,far:6});
 sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.012;sun.shadow.radius=4;scene.add(sun);
 const rim=new THREE.DirectionalLight(0xe8efff,0.7);rim.position.set(-1.8,1.2,-1.6);scene.add(rim);
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.ShadowMaterial({opacity:.26}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;world.add(floor);
@@ -178,7 +186,9 @@ function sChime(){[523.25,659.25,783.99,1046.5,987.77,1318.5].forEach((f,i)=>ton
 const loader=new GLTFLoader();const files=['tower','monitor','keyboard','cables','mouse'];const prog={};
 function setProg(){const v=files.reduce((s,f)=>s+(prog[f]||0),0)/files.length;$('bar').firstElementChild.style.width=(v*100).toFixed(0)+'%';$('lt').textContent='3Dモデルを読み込み中 '+(v*100|0)+'%'}
 const SIZES={tower:1344048,monitor:1525200,keyboard:1026760,cables:202072,mouse:407020};
-async function load(f){const r=await fetch(f+'.glb.txt');if(!r.ok)throw new Error(f);const rd=r.body.getReader();const parts=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;prog[f]=Math.min(.99,n/(+r.headers.get('content-length')||SIZES[f]));setProg()}
+const BIN=/github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
+async function load(f){const r=await fetch(f+(BIN?'.glb':'.glb.txt'));if(!r.ok)throw new Error(f);const rd=r.body.getReader();const parts=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;prog[f]=Math.min(.99,n/(+r.headers.get('content-length')||(BIN?SIZES[f]*.75:SIZES[f])));setProg()}
+  if(BIN){const buf=await new Blob(parts).arrayBuffer();return new Promise((res,rej)=>loader.parse(buf,'',gl=>{prog[f]=1;setProg();res(gl.scene)},rej))}
   const b64=new TextDecoder().decode(await new Blob(parts).arrayBuffer());const bin=atob(b64.trim());const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
   return new Promise((res,rej)=>loader.parse(u.buffer,'',gl=>{prog[f]=1;setProg();res(gl.scene)},rej))}
 Promise.all(files.map(load)).then(init).catch(e=>{$('lt').textContent='読み込みに失敗しました';console.error(e)});
@@ -198,11 +208,34 @@ function init([tower,monitor,keyboard,cables,mouse]){
   const scr=objs.Screen;screenMat=new THREE.MeshPhysicalMaterial({color:0x111614,roughness:.55,metalness:0,clearcoat:1,clearcoatRoughness:.04,emissive:0xffffff,emissiveMap:stex,emissiveIntensity:0,envMapIntensity:1.2});scr.material=screenMat;scr.castShadow=false;
   // pulsing hint ring around the power button
   const pb=objs.PowerButton;powerRing=new THREE.Mesh(new THREE.TorusGeometry(.0175,.0011,10,64),new THREE.MeshBasicMaterial({color:0x8f8aff,transparent:true,opacity:.8,toneMapped:false}));pb.parent.add(powerRing);powerRing.position.copy(pb.position).add(new THREE.Vector3(0,0,.004));
-  drawScreen(0);
+  for(const k of ['Tower','Monitor','Keyboard','Mouse','Cables'])mergeStatic(groups[k]);
+  mergeKeys();
+  drawScreen(0);kickS();
   $('load').style.opacity=0;setTimeout(()=>$('load').remove(),600);
   setView(location.hash.slice(1)||'set',true);
   updateHint();
 }
+
+/* ---------- static mesh merging (fewer draw calls) ---------- */
+const KEEP=/^(PowerButton|ResetButton|CD_Eject|CD_Tray|FDD_Eject|Mon_Power|Mon_Btn_\d|Key_.+|Screen|LED_.+|Mouse_Btn[LR]|Cable_Mouse_static)$/;
+const RIGID=new Set(['MonitorHead','KeyPlate','MouseSet','Mouse','KB_FootHinge_L','KB_FootHinge_R']);
+function mergeStatic(root){if(!root)return;root.updateMatrixWorld(true);const buckets=new Map();
+  root.traverse(o=>{if(!o.isMesh||o===powerRing)return;for(let p=o;p&&p!==root;p=p.parent)if(KEEP.test(p.name))return;
+    let rig=root;for(let p=o.parent;p&&p!==root;p=p.parent)if(RIGID.has(p.name)){rig=p;break}
+    const g=o.geometry;const key=rig.uuid+'|'+o.material.uuid+'|'+Object.keys(g.attributes).sort().join(',')+'|'+(g.index?1:0);
+    if(!buckets.has(key))buckets.set(key,{rig,m:o.material,list:[]});buckets.get(key).list.push(o)});
+  for(const {rig,m,list} of buckets.values()){if(list.length<2)continue;const inv=rig.matrixWorld.clone().invert();
+    const geos=list.map(o=>{const g=o.geometry.clone();g.applyMatrix4(inv.clone().multiply(o.matrixWorld));g.morphAttributes={};return g});
+    const mg=mergeGeometries(geos,false);geos.forEach(g=>g.dispose());if(!mg)continue;
+    const mesh=new THREE.Mesh(mg,m);mesh.castShadow=mesh.receiveShadow=true;rig.add(mesh);list.forEach(o=>{o.removeFromParent();o.geometry.dispose()})}}
+
+let KEYS=null;
+function mergeKeys(){const plate=objs.KeyPlate;if(!plate)return;const keys=plate.children.filter(o=>/^Key_/.test(o.name)&&o.isMesh);if(!keys.length)return;
+  const geos=keys.map((o,i)=>{const g=o.geometry.clone();g.applyMatrix4(o.matrix);g.setAttribute('keyId',new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(i),1));return g});
+  const mg=mergeGeometries(geos,false);geos.forEach(g=>g.dispose());if(!mg)return;const offs=new Float32Array(keys.length);const mat=keys[0].material.clone();
+  mat.onBeforeCompile=sh=>{sh.uniforms.keyOff={value:offs};sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float keyId;\nuniform float keyOff['+keys.length+'];').replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.y+=keyOff[int(keyId+.5)];')};
+  const mesh=new THREE.Mesh(mg,mat);mesh.receiveShadow=true;mesh.raycast=()=>{};plate.add(mesh);keys.forEach(k=>{k.visible=false;k.userData.proxy=true});KEYS={keys,offs}}
+function syncKeys(){if(!KEYS)return;const {keys,offs}=KEYS;for(let i=0;i<keys.length;i++){const k=keys[i];offs[i]=k.userData.rest?k.position.y-k.userData.rest.y:0}}
 
 /* ---------- views ---------- */
 const VIEWS={set:{show:['Tower','Monitor','Keyboard','Mouse','Cables'],az:.42,el:.32,k:1.18},tower:{show:['Tower'],az:.55,el:.18,k:1.25},monitor:{show:['Monitor'],az:.5,el:.14,k:1.2},keyboard:{show:['Keyboard'],az:.15,el:.75,k:1.05},mouse:{show:['Mouse'],az:.35,el:.72,k:1.45},desk:{show:['Tower','Monitor','Keyboard','Mouse','Cables'],frame:['Monitor','Keyboard','Mouse'],az:.08,el:.5,k:1.3,kp:.82}};
@@ -211,7 +244,7 @@ function setView(v,instant){if(!VIEWS[v])v='set';view=v;const V=VIEWS[v];
   for(const k in groups)groups[k].visible=V.show.includes(k);
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
   if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);
-  frame(instant);updateHint()}
+  frame(instant);updateHint();kickS()}
 function frame(instant){const V=VIEWS[view];const box=new THREE.Box3();(V.frame||V.show).forEach(k=>groups[k]&&box.expandByObject(groups[k]));
   const c=box.getCenter(new THREE.Vector3()),sz=box.getSize(new THREE.Vector3());const r=sz.length()/2;
   const fov=THREE.MathUtils.degToRad(camera.fov);const aspect=camera.aspect;const fit=r/Math.sin(Math.min(fov,2*Math.atan(Math.tan(fov/2)*aspect))/2)*(camera.aspect<1?.68:.78)*(camera.aspect<1&&V.kp?V.kp:V.k);c.y-=sz.y*.12;
@@ -228,15 +261,15 @@ $('snd').onclick=e=>{soundOn=!soundOn;e.currentTarget.setAttribute('aria-pressed
 
 /* ---------- movable parts ---------- */
 let cdOpen=0,cdTarget=0,feetV=0;
-function setSwivel(){const h=objs.MonitorHead;if(!h)return;h.rotation.set(THREE.MathUtils.degToRad(-$('tilt').value),THREE.MathUtils.degToRad(+$('swivel').value),0,'YXZ');$('swv').textContent=$('swivel').value+'°';$('tlv').textContent=$('tilt').value+'°'}
+function setSwivel(){const h=objs.MonitorHead;if(!h)return;kickS();h.rotation.set(THREE.MathUtils.degToRad(-$('tilt').value),THREE.MathUtils.degToRad(+$('swivel').value),0,'YXZ');$('swv').textContent=$('swivel').value+'°';$('tlv').textContent=$('tilt').value+'°'}
 $('swivel').oninput=setSwivel;$('tilt').oninput=setSwivel;
 $('cd').oninput=e=>{cdTarget=e.target.value/100};
-$('feet').oninput=e=>{feetV=e.target.value/100;for(const n of ['KB_FootHinge_L','KB_FootHinge_R'])if(objs[n])objs[n].rotation.x=THREE.MathUtils.degToRad(80*feetV);$('ftv').textContent=feetV>.95?'立てる':feetV<.05?'収納':'途中'};
+$('feet').oninput=e=>{feetV=e.target.value/100;kickS();for(const n of ['KB_FootHinge_L','KB_FootHinge_R'])if(objs[n])objs[n].rotation.x=THREE.MathUtils.degToRad(80*feetV);$('ftv').textContent=feetV>.95?'立てる':feetV<.05?'収納':'途中'};
 function toggleCD(){cdTarget=cdTarget>.5?0:1;sFloppy();if(S.on)ledBlink('LED_CD',1.2)}
 function pressAnim(o){if(!o.userData.press)return;tweens.push({o,t:0})}
 
 /* ---------- power + keys ---------- */
-function setLed(n,v){if(leds[n])leds[n].material.emissiveIntensity=v?2.2:0}
+function setLed(n,v){const o=leds[n];if(!o)return;const t=v?2.2:0;if(o.material.emissiveIntensity!==t){o.material.emissiveIntensity=t;need=true}}
 const blink={};function ledBlink(n,d){blink[n]=performance.now()+d*1000}
 function togglePower(){audio();if(!S.on){S.on=true;S.t0=performance.now();S.phase='boot';S.notes='';S.num=true;S.caps=false;sPowerOn();if(powerRing){powerRing.removeFromParent();powerRing=null}
   setTimeout(()=>{if(S.on){tone(1000,.14,'square',.08);['LED_Num','LED_Caps','LED_Scroll'].forEach(n=>ledBlink(n,.35))}},3200);
@@ -261,11 +294,11 @@ const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let down=null,mdrag=null
 const ACT=/^(PowerButton|ResetButton|CD_Eject|CD_Tray|FDD_Eject|Mon_Power|Mon_Btn_\d|Key_.+|Screen)$/;
 const MR={x:.09,z:.07};const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));const plane=new THREE.Plane(new THREE.Vector3(0,1,0),-0.003);
 function setRay(e){const r=canvas.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,activeCam())}
-function hitAll(e){if(AR.mode==='xr')return null;setRay(e);const vis=Object.values(groups).filter(x=>x.visible);return ray.intersectObjects(vis,true).find(h=>h.object.visible)||null}
+function hitAll(e){if(AR.mode==='xr')return null;setRay(e);const vis=Object.values(groups).filter(x=>x.visible);return ray.intersectObjects(vis,true).find(h=>h.object.visible||h.object.userData.proxy)||null}
 function under(o,n){while(o){if(o.name===n)return o;o=o.parent}return null}
 function pick(e){const hit=hitAll(e);if(!hit)return null;let o=hit.object;while(o&&!ACT.test(o.name))o=o.parent;return o?{o,hit}:null}
 function mouseToCursor(){const p=objs.Mouse.position;setCursor((p.x/MR.x*.5+.5)*SW,(p.z/MR.z*.5+.5)*SH)}
-function cursorToMouse(){const p=objs.Mouse.position;p.x=(S.cx/SW-.5)*2*MR.x;p.z=(S.cy/SH-.5)*2*MR.z;cableDirty=true}
+function cursorToMouse(){shadowNeed=true;const p=objs.Mouse.position;p.x=(S.cx/SW-.5)*2*MR.x;p.z=(S.cy/SH-.5)*2*MR.z;cableDirty=true}
 function planeLocal(){const p=new THREE.Vector3();plane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0,1,0),groups.Mouse.localToWorld(new THREE.Vector3(0,.003,0)));if(!ray.ray.intersectPlane(plane,p))return null;return groups.Mouse.worldToLocal(p)}
 function mouseClick(right){const b=objs[right?'Mouse_BtnR':'Mouse_BtnL'];if(b)pressAnim(b);noise(.02,.35,'highpass',4200);tone(2200,.015,'square',.03);if(S.on)osClick(S.cx,S.cy,right)}
 canvas.addEventListener('pointerdown',e=>{audio();down={x:e.clientX,y:e.clientY,t:performance.now()};const h=hitAll(e);
@@ -386,7 +419,7 @@ function desktop(t,fade,now){const W=WALLS[OS.wall];desk(W[0],W[1]);
  if(OS.ctx){const c=OS.ctx;bev(c.x,c.y,200,68,false);['壁紙を変える','ウィンドウを全部閉じる'].forEach((l,i)=>{const r={x:c.x+4,y:c.y+4+i*30,w:192,h:30};const hv=inR(S.cx,S.cy,r);if(hv){g.fillStyle='#b0502f';g.fillRect(r.x,r.y,r.w,r.h)}txt(l,r.x+10,r.y+6,16,hv?'#fff':'#222',F,'left',0)})}
  if(OS.bye){g.fillStyle='rgba(0,0,0,.55)';g.fillRect(0,0,SW,SH);bev(SW/2-190,SH/2-40,380,80,false);txt('電源を切る準備をしています…',SW/2,SH/2-12,20,'#222',F,'center',0)}
  if(fade<1){g.fillStyle=`rgba(0,0,0,${1-fade})`;g.fillRect(0,0,SW,SH)}}
-function setCursor(x,y){const px=S.cx,py=S.cy;S.cx=Math.max(0,Math.min(SW-1,x));S.cy=Math.max(0,Math.min(SH-1,y));
+function setCursor(x,y){need=true;const px=S.cx,py=S.cy;S.cx=Math.max(0,Math.min(SW-1,x));S.cy=Math.max(0,Math.min(SH-1,y));
  if(OS.drag){const w=OS.drag.w;w.x=Math.max(60-w.w,Math.min(SW-60,S.cx-OS.drag.dx));w.y=Math.max(0,Math.min(SH-80,S.cy-OS.drag.dy))}
  if(OS.pen){const w=topWin();if(w&&w.id==='paint'){const ox=w.x+8+10,oy=w.y+38+40;pg.strokeStyle=OS.color;pg.lineWidth=OS.color==='#ffffff'?10:3.2;pg.lineCap='round';pg.lineJoin='round';pg.beginPath();pg.moveTo(px-ox,py-oy);pg.lineTo(S.cx-ox,S.cy-oy);pg.stroke()}else OS.pen=false}}
 function shutdown(){OS.bye=1;setTimeout(()=>{OS.bye=0;if(S.on&&S.phase==='desktop')togglePower()},1600)}
@@ -494,7 +527,7 @@ async function startXR(){const X=AR.xr;
   beginAR();loadHandsOnce()}
 function xrInputRay(src,frame){const X=AR.xr;const p=frame&&frame.getPose(src.targetRaySpace,X.ref);if(!p)return null;const m=new THREE.Matrix4().fromArray(p.transform.matrix);
   const o=new THREE.Vector3().setFromMatrixPosition(m),d=new THREE.Vector3(0,0,-1).transformDirection(m);ray.set(o,d);return ray}
-function xrHitTarget(){const vis=Object.values(groups).filter(g0=>g0.visible);const h=ray.intersectObjects(vis,true).find(h=>h.object.visible);if(!h)return null;let o=h.object;const mb=under(o,'Mouse_BtnL')||under(o,'Mouse_BtnR');if(mb)return{o:mb,hit:h};
+function xrHitTarget(){const vis=Object.values(groups).filter(g0=>g0.visible);const h=ray.intersectObjects(vis,true).find(h=>h.object.visible||h.object.userData.proxy);if(!h)return null;let o=h.object;const mb=under(o,'Mouse_BtnL')||under(o,'Mouse_BtnR');if(mb)return{o:mb,hit:h};
   if(under(o,'MouseSet'))return{o:under(o,'MouseSet'),hit:h,mouse:true};while(o&&!ACT.test(o.name))o=o.parent;return o?{o,hit:h}:null}
 function xrSelectStart(e){if(AR.phase!=='locked')return;if(!xrInputRay(e.inputSource,e.frame))return;const t=xrHitTarget();if(t&&t.mouse){const l=planeLocal();if(l)AR.xr.drag={src:e.inputSource,off:objs.Mouse.position.clone().sub(l),moved:false}}}
 function xrSelect(e){if(AR.phase==='place'){$('arOk').click();return}if(AR.phase!=='locked')return;const X=AR.xr;if(X.drag&&X.drag.moved)return;if(!xrInputRay(e.inputSource,e.frame))return;const t=xrHitTarget();if(t&&!t.mouse)fire(t)}
@@ -602,13 +635,15 @@ $('instBtn').onclick=async()=>{if(!instEvt)return;instEvt.prompt();try{await ins
 
 /* ---------- loop ---------- */
 const clock=new THREE.Clock();
-function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?44:32;camera.updateProjectionMatrix();AR.cam.aspect=w/h;AR.cam.fov=w<h?62:42;AR.cam.updateProjectionMatrix();const dpr=Math.min(devicePixelRatio,2);hc.width=w*dpr;hc.height=h*dpr}
+function resize(){need=true;const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?44:32;camera.updateProjectionMatrix();AR.cam.aspect=w/h;AR.cam.fov=w<h?62:42;AR.cam.updateProjectionMatrix();const dpr=Math.min(devicePixelRatio,2);hc.width=w*dpr;hc.height=h*dpr}
 addEventListener('resize',resize);resize();
 const tmpV=new THREE.Vector3();
 renderer.setAnimationLoop((tt,xf)=>{const dt=Math.min(.05,clock.getDelta());const now=performance.now();
   if(camAnim){camAnim.t=Math.min(1,camAnim.t+dt/.8);const e=1-Math.pow(1-camAnim.t,3);camera.position.lerpVectors(camAnim.fp,camAnim.tp,e);controls.target.lerpVectors(camAnim.ft,camAnim.tt,e);if(camAnim.t>=1)camAnim=null}
-  if(AR.on)arUpdate(now,dt,xf);else controls.update();
+  if(AR.on){arUpdate(now,dt,xf);need=true;if(AR.phase!=='locked')shadowNeed=true}else controls.update();
+  if(camAnim)need=true;if(tweens.length)kickS();
   for(let i=tweens.length-1;i>=0;i--){const tw=tweens[i];tw.t+=dt/.16;const k=tw.t<.5?tw.t*2:Math.max(0,2-tw.t*2);tw.o.position.copy(tw.o.userData.rest).addScaledVector(tw.o.userData.press,k);if(tw.t>=1){tw.o.position.copy(tw.o.userData.rest);tweens.splice(i,1)}}
+  if(objs.CD_Tray&&cdOpen!==cdTarget)kickS();
   if(objs.CD_Tray){cdOpen+=(cdTarget-cdOpen)*Math.min(1,dt*3.2);if(Math.abs(cdTarget-cdOpen)<.001)cdOpen=cdTarget;const tr=objs.CD_Tray;tr.userData.rest0=tr.userData.rest0||tr.position.clone();tr.position.copy(tr.userData.rest0).add(tmpV.set(0,0,.118*cdOpen));$('cd').value=Math.round(cdTarget*100);$('cdv').textContent=cdOpen>.98?'開':cdOpen<.02?'閉':'…'}
   if(powerRing){const p=.5+.5*Math.sin(now/260);powerRing.material.opacity=.25+.6*p;powerRing.scale.setScalar(1+.12*p)}
   if(screenMat){
@@ -617,11 +652,18 @@ renderer.setAnimationLoop((tt,xf)=>{const dt=Math.min(.05,clock.getDelta());cons
     const b=n=>blink[n]&&now<blink[n];
     setLed('LED_HDD',on&&b('LED_HDD')&&Math.random()<.6);setLed('LED_CD',on&&b('LED_CD')&&Math.random()<.5);setLed('LED_FDD',on&&b('LED_FDD'));
     setLed('LED_Num',on&&(b('LED_Num')||(bt>3.6&&S.num)));setLed('LED_Caps',on&&(b('LED_Caps')||S.caps));setLed('LED_Scroll',on&&b('LED_Scroll'));
-    if(now-lastDraw>33||(!S.on&&now-S.offT<600)){lastDraw=now;drawScreen(now)}
+    if((S.on||now-S.offT<700)&&now-lastDraw>(Q.level?33:50)){lastDraw=now;drawScreen(now);need=true}
     const sw=objs.Screen;sw.getWorldPosition(tmpV);const fw=new THREE.Vector3(0,0,1).applyQuaternion(sw.getWorldQuaternion(new THREE.Quaternion()));glow.position.copy(tmpV).addScaledVector(fw,.22);glow.visible=groups.Monitor.visible}
-  if(cableDirty)rebuildCable();if(mcable)mcable.visible=!!groups.Mouse&&groups.Mouse.visible;
-  renderer.render(scene,activeCam())});
-window.__kairo={AR,world,enterAR,act:n=>act(objs[n]),S,OS,setView,camera,controls,objs,osClick,setCursor,cursorToMouse,mouseClick};
+  syncKeys();
+  if(cableDirty){rebuildCable();kickS()}if(mcable)mcable.visible=!!groups.Mouse&&groups.Mouse.visible;
+  const pulse=powerRing&&now-lastRender>50;
+  if(need||pulse){if(shadowNeed){renderer.shadowMap.needsUpdate=true;shadowNeed=false}need=false;
+    const gap=now-lastRender;lastRender=now;if(gap<80)autoQuality(gap);renderer.render(scene,activeCam())}});
+let lastRender=0,slowT=0;
+function autoQuality(gap){if(Q.mode!=='auto'||Q.level===0)return;if(gap>30)slowT+=gap;else slowT=Math.max(0,slowT-gap*2);if(slowT>1500){slowT=0;setQuality(Q.level-1,true)}}
+function setQuality(l,auto){Q.level=l;renderer.setPixelRatio(Math.min(devicePixelRatio,QPR[l]));sun.shadow.mapSize.set(QSH[l],QSH[l]);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}renderer.shadowMap.type=l===0?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;resize();kickS();if(!auto)$('qual').value=Q.mode}
+$('qual').value=Q.mode;$('qual').onchange=e=>{Q.mode=e.target.value;try{localStorage.setItem('kairo-quality',Q.mode)}catch(_){}setQuality(Q.mode==='auto'?(COARSE?1:2):+Q.mode)};
+window.__kairo={renderer,AR,world,enterAR,act:n=>act(objs[n]),S,OS,setView,camera,controls,objs,osClick,setCursor,cursorToMouse,mouseClick};
 document.fonts&&Promise.all([document.fonts.load('20px "DotGothic16"','あいうアイウ漢字ようこそ'),document.fonts.load('28px "VT323"','KAIRO')]).catch(()=>{});
 }
 </script>
