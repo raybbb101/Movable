@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>KAIRO PRO 233 レトロPC</title>
 <meta name="claude:search" content="Interactive 3D model of a late-1990s beige desktop computer: a tower case with floppy and CD-ROM drives, a curved-glass CRT monitor and a 101-key keyboard and a ball mouse on a pad, viewable one by one or as a full set with 360 degree orbit and pinch zoom. Pressing the tower's power button warms up the CRT with scanlines and flicker, boots a BIOS screen, and pressing any key logs in to an original retro desktop where dragging the 3D mouse moves the cursor to open windows, paint and play a small game, and typing appears in a notepad. Similar to a retro computer simulator or a vintage PC museum viewer.">
+<meta name="theme-color" content="#6f6ba6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=VT323&display=swap" rel="stylesheet">
@@ -68,6 +73,7 @@ body.ar #arui{display:flex}body.ar .bottom,body.ar .panel,body.ar .tools,body.ar
     <button class="chip" id="snd" aria-pressed="true">音あり</button>
     <button class="chip" id="mv" aria-pressed="false" aria-controls="panel">動かす</button>
     <button class="chip" id="arBtn">AR</button>
+    <button class="chip acc" id="instBtn" hidden>インストール</button>
   </div>
 </div>
 <div class="panel" id="panel" role="region" aria-label="可動部">
@@ -504,6 +510,12 @@ function arUpdate(now){camOrient();AR.cam.position.set(0,AR.H,0);AR.cam.updateMa
   const s=Math.max(1,world.scale.x);Object.assign(sun.shadow.camera,{left:-.9*s,right:.9*s,top:.9*s,bottom:-.9*s});sun.position.copy(world.position).add(new THREE.Vector3(1.4,2.4,1.9));sun.target.position.copy(world.position);sun.target.updateMatrixWorld();sun.shadow.camera.updateProjectionMatrix();
   handFrame(now)}
 if(location.hash==='#ar')$('arIntro').hidden=false;
+/* ---------- install (PWA) ---------- */
+let instEvt=null;const canSW=/github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
+if(canSW&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sw',e));
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;$('instBtn').hidden=false});
+addEventListener('appinstalled',()=>{instEvt=null;$('instBtn').hidden=true});
+$('instBtn').onclick=async()=>{if(!instEvt)return;instEvt.prompt();try{await instEvt.userChoice}catch(e){}instEvt=null;$('instBtn').hidden=true};
 
 /* ---------- loop ---------- */
 const clock=new THREE.Clock();
