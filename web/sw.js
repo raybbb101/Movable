@@ -1,5 +1,5 @@
 // KAIRO PRO 233 service worker: offline cache for the viewer, models and AR files
-const VERSION = 'kairo-v1';
+const VERSION = 'kairo-v2';
 const CORE = [
   './', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png',
